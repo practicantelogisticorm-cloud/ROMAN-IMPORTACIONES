@@ -240,6 +240,10 @@
     <button class="resumen-subnav-btn" id="rsub-navieras" onclick="resumenSetSub('navieras')">🛳️ Navieras</button>
     <button class="resumen-subnav-btn" id="rsub-acis" onclick="resumenSetSub('acis')">🌐 ACIs</button>
     <button class="resumen-subnav-btn" id="rsub-proveedores" onclick="resumenSetSub('proveedores')">🏭 Proveedores</button>
+    <button class="resumen-subnav-btn" id="rsub-transportistas" onclick="resumenSetSub('transportistas')">🚛 Transportistas</button>
+    <button class="resumen-subnav-btn" id="rsub-aduanas" onclick="resumenSetSub('aduanas')">🛃 Aduanas</button>
+    <button class="resumen-subnav-btn" id="rsub-mensual" onclick="resumenSetSub('mensual')">📅 Por mes</button>
+    <button class="resumen-subnav-btn" id="rsub-retrasos" onclick="resumenSetSub('retrasos')">⏰ Retrasos</button>
   </div>
   <div id="resumen-sub-content"></div>
 </div>
@@ -1606,7 +1610,7 @@ function notasImgRefreshForRef(ref){
   notasImgPreview(url);
 }
 
-const SECTIONS=[{name:"Identificación",color:"#1F3864",fields:[{id:"ref_roman",label:"REF.ROMAN",type:"text"},{id:"pi",label:"PI",type:"text"},{id:"ref_proveedor",label:"REF PROVEEDOR",type:"text"},{id:"agente_aduanas",label:"AGENTE DE ADUANAS",type:"datalist",listId:"dl-agente_aduanas"},{id:"orden_servicio",label:"ORDEN DE SERVICIO",type:"text"},{id:"cntr_anio",label:"N° CNTR DEL AÑO",type:"text",formula:true},]},{name:"Proveedor / Mercadería",color:"#2E75B6",fields:[{id:"encargado_china",label:"PROVEEDOR-ENCARGADO",type:"text"},{id:"proveedor",label:"PROVEEDOR",type:"datalist",listId:"dl-proveedores"},{id:"mercaderia",label:"MERCADERÍA (una por línea)",type:"textarea"},{id:"fecha_pedido",label:"FECHA DE PEDIDO",type:"date"},{id:"t_produccion",label:"T. EST. PRODUCCIÓN (días)",type:"number",postRender:()=>{const fp=document.getElementById('f_fecha_pedido');const tp=document.getElementById('f_t_produccion');const upd=()=>{let el=document.getElementById('rtl-display');if(!el){el=document.createElement('div');el.id='rtl-display';el.style='font-size:11px;margin-top:4px;padding:4px 8px;border-radius:4px;font-weight:700';tp.parentNode.appendChild(el);}const fpv=fp?fp.value:'';const tpv=tp?tp.value:'';const dt=calcRTL(fpv,tpv);if(!dt){el.style.display='none';return;}const diff=Math.floor((dt-new Date().setHours(0,0,0,0))/(864e5));const str=formatRTL(dt);el.style.display='';if(diff<0){el.style.background='#ffebee';el.style.color='#c62828';el.textContent='🚦 RTL: '+str+' (vencido hace '+ Math.abs(diff)+' días)';}else if(diff<=7){el.style.background='#fff3e0';el.style.color='#e65100';el.textContent='🚦 RTL: '+str+' (en '+diff+' días ⚠️)';}else{el.style.background='#e8f5e9';el.style.color='#2e7d32';el.textContent='🚦 RTL: '+str+' (en '+diff+' días)';}};if(fp)fp.addEventListener('input',upd);if(tp)tp.addEventListener('input',upd);upd();}},{id:"aci",label:"ACI (INTERMEDIARIO)",type:"text"},{id:"contacto_aci",label:"CONTACTO ACI",type:"text"},]},{name:"Logística / Flete",color:"#375623",fields:[{id:"fecha_cot_flete",label:"FECHA COTIZACIÓN FLETE",type:"date"},{id:"puerto_origen",label:"PUERTO DE ORIGEN",type:"select",opts:["","SHANGHAI","NINGBO","GUANGZHOU","SHENZHEN","TIANJIN","QINGDAO","XIAMEN","DALIAN","HONG KONG","BUSAN","SINGAPORE","OTRO"]},{id:"naviera",label:"NAVIERA",type:"datalist",listId:"dl-naviera"},{id:"servicio_naviera",label:"SERVICIO",type:"text"},{id:"nombre_nave",label:"NOMBRE DE LA NAVE",type:"text"},{id:"cut_off",label:"CUT OFF",type:"date"},{id:"etd_pactado",label:"ETD PACTADO",type:"date"},{id:"etd_real",label:"ETD REAL",type:"date"},{id:"tt_dias",label:"T/T (días)",type:"number",formula:true,fn:()=>{const e=v("etd_real"),l=v("fecha_llegada");if(e&&l&&e!=='-'&&l!=='-'){const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};return Math.round((new Date(toISO(l))-new Date(toISO(e)))/86400000);}return"";}},{id:"tipo_tt",label:"TIPO T/T",type:"select",opts:["","DIRECTO","TRANSBORDO","LCL","FCL","OTRO"]},{id:"eta",label:"ETA PACTADO",type:"date"},{id:"fecha_llegada",label:"ETA REAL",type:"date",hora:"hora_eta_real"},{id:"sobretiempo",label:"DÍAS DE RETRASO",type:"number",formula:true,fn:()=>{const eta=v("eta"),ll=v("fecha_llegada");if(eta&&ll&&eta!=='-'&&ll!=='-'){const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};const diff=Math.round((new Date(toISO(ll))-new Date(toISO(eta)))/86400000);return diff>0?diff:"";}return"";}},{id:"pto",label:"PTO",type:"text"},{id:"sobreestadia",label:"SOBREESTADÍA CTNR",type:"text"},{id:"fecha_dev_ctnr",label:"FECHA DEV. CONTENEDOR",type:"date"},{id:"fecha_max_dev_ctnr",label:"FECHA MÁX. DEVOLUCIÓN CNTR",type:"text",formula:true,fn:()=>{const eta=v("fecha_llegada"),sob=v("sobreestadia");if(!eta||eta==='-')return"";const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};const base=new Date(toISO(eta));if(isNaN(base))return"";const days=parseInt(sob)||0;base.setDate(base.getDate()+days-1);return String(base.getDate()).padStart(2,'0')+'/'+String(base.getMonth()+1).padStart(2,'0')+'/'+base.getFullYear();}},{id:"almacen_dev_ctnr",label:"ALMACÉN DEV. CONTENEDOR VACÍO",type:"datalist",listId:"dl-almacen_dev_ctnr"},{id:"cobertura",label:"COBERTURA (ALL IN)",type:"select",opts:["","ALL IN","FLETE PREPAGADO","FLETE PAGADO DESTINO","C&F","FOB","EXW","OTRO"]},{id:"flete",label:"FLETE USD",type:"number"},{id:"contacto_aci_origen",label:"CONTACTO ACI ORIGEN",type:"text"},{id:"empresa_aci",label:"EMPRESA ACI",type:"text"},{id:"telf_aci",label:"TELF. ACI",type:"text"},{id:"email_aci",label:"EMAIL ACI",type:"email"},]},{name:"Documentos / Carga",color:"#C55A11",fields:[{id:"n_factura",label:"N° FACTURA",type:"text"},{id:"fecha_factura",label:"FECHA DE FACTURA",type:"date"},{id:"invoice_fob",label:"INVOICE (FOB) USD",type:"number"},{id:"seguro",label:"SEGURO USD",type:"number"},{id:"n_seguro",label:"N° PÓLIZA DE SEGURO",type:"text"},{id:"valor_cif",label:"VALOR CIF USD",type:"number",formula:true,fn:()=>{const f=pf("invoice_fob"),fl=pf("flete"),s=pf("seguro");if(f)return(f+fl+s).toFixed(2);return"";}},{id:"booking",label:"BOOKING",type:"text"},{id:"n_ctnr",label:"N° CTNR",type:"text"},{id:"n_precinto",label:"N° PRECINTO",type:"text"},{id:"bl_master",label:"BL MASTER",type:"text"},{id:"bl_house",label:"BL HOUSE",type:"text"},{id:"tipo_ctnr",label:"TIPO CTNR",type:"select",opts:["","20'ST","40'ST","40'HC","40'HQ","LCL","OTRO"]},{id:"peso_total",label:"PESO TOTAL (kg)",type:"number"},{id:"bultos",label:"BULTOS",type:"number"},{id:"volumen",label:"VOLUMEN (CBM)",type:"number"},{id:"direccionamiento",label:"DIRECCIONAMIENTO",type:"datalist",listId:"dl-direccionamiento"},]},{name:"Aduana – Numeración",color:"#4B2066",fields:[{id:"dam",label:"DAM",type:"text"},{id:"n_manifiesto",label:"N° MANIFIESTO",type:"text"},{id:"fecha_numeracion",label:"FECHA DE NUMERACIÓN",type:"date"},{id:"canal",label:"CANAL",type:"select",opts:["","ROJO","NARANJA","VERDE"]},{id:"cert_origen",label:"CERTIFICADO DE ORIGEN",type:"select",opts:["","CON CERTIFICADO DE ORIGEN","SIN CERTIFICADO DE ORIGEN"]},{id:"monto_garantizar",label:"MONTO A GARANTIZAR (USD)",type:"number"},{id:"forma_garantia",label:"FORMA DE GARANTÍA",type:"select",opts:["","-","GARANTÍA GLOBAL","CARTA FIANZA"]},{id:"n_garantia",label:"N° GARANTÍA",type:"datalist",listId:"dl-n_garantia"},{id:"percepcion",label:"PERCEPCIÓN (S/)",type:"number"},{id:"max_pago_garantia",label:"MAX FECHA PAGO PERCEPCIÓN",type:"date"},{id:"fecha_pago_garantia",label:"FECHA PAGO PERCEPCIÓN",type:"date"},{id:"banco_garantia",label:"BANCO PERCEPCIÓN",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"tributos",label:"TRIBUTOS NO IMPUGNADOS (USD)",type:"number"},{id:"max_pago_tributos",label:"MAX FECHA PAGO TRIBUTOS",type:"date"},{id:"fecha_pago_tributos",label:"FECHA PAGO TRIBUTOS",type:"date"},]},{name:"Transporte / Aforo",color:"#1F6650",fields:[{id:"transportista",label:"TRANSPORTISTA",type:"text"},{id:"almacen_destino",label:"ALMACÉN DE DESPACHO",type:"select",opts:["","-","ALMACEN KM 07","ALMACEN RAIMONDI","ALMACEN CENTENARIO","OTRO"]},{id:"fecha_despacho_lima",label:"FECHA DESPACHO LIMA",type:"date",hora:"hora_despacho_lima"},{id:"llegada_pucallpa",label:"LLEGADA A PUCALLPA",type:"date",hora:"hora_llegada_pucallpa"},{id:"fecha_envio_aforo",label:"FECHA ENVÍO AFORO",type:"date"},{id:"aforo",label:"AFORO (PUCALLPA)",type:"text"},{id:"agente_local",label:"ESPECIALISTA PUCALLPA",type:"text"},{id:"fecha_desafectacion",label:"FECHA DESAFECTACIÓN",type:"date"},]},{name:"Pagos al Proveedor",color:"#7B3F00",fields:[{id:"anticipo1",label:"ANTICIPO 1 USD",type:"number"},{id:"fecha_ant1",label:"FECHA PAGO ANT1",type:"date"},{id:"banco_ant1",label:"BANCO ANT1",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_ant1",label:"NUM OP ANT1",type:"text"},{id:"swift_ant1",label:"SWIFT ANT1",type:"text"},{id:"comision_ant1",label:"COMISIÓN ANT1",type:"number"},{id:"saldo_favor",label:"SALDO A FAVOR",type:"number"},{id:"anticipo2",label:"ANTICIPO 2 USD",type:"number"},{id:"fecha_ant2",label:"FECHA PAGO ANT2",type:"date"},{id:"banco_ant2",label:"BANCO ANT2",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_ant2",label:"NUM OP ANT2",type:"text"},{id:"swift_ant2",label:"SWIFT ANT2",type:"text"},{id:"comision_ant2",label:"COMISIÓN ANT2",type:"number"},{id:"cancelacion",label:"CANCELACIÓN USD",type:"number"},{id:"fecha_cancel",label:"FECHA PAGO CANCELACIÓN",type:"date"},{id:"banco_cancel",label:"BANCO CANCELACIÓN",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_cancel",label:"NUM OP CANCELACIÓN",type:"text"},{id:"swift_cancel",label:"SWIFT CANCELACIÓN",type:"text"},{id:"comision_cancel",label:"COMISIÓN CANCELACIÓN",type:"number"},{id:"total_comision",label:"TOTAL COMISIÓN",type:"number",formula:true,fn:()=>{const s=pf("comision_ant1")+pf("comision_ant2")+pf("comision_cancel");return s?(s).toFixed(2):"";}},{id:"total_enviado",label:"TOTAL ENVIADO AL PROVEEDOR",type:"number",formula:true,fn:()=>{const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion");const com=pf("comision_ant1")+pf("comision_ant2")+pf("comision_cancel");return(base+com)>0?(base+com).toFixed(2):"";}},{id:"total_sin_comision",label:"TOTAL SIN COMISIÓN",type:"number",formula:true,fn:()=>{const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");return base?base.toFixed(2):"";}},{id:"saldo_pendiente",label:"SALDO PENDIENTE POR PAGAR",type:"number",formula:true,fn:()=>{const fob=pf("invoice_fob");if(!fob)return"";const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");const rem=fob-base;return(rem>0.005?rem:0).toFixed(2);}},{id:"estatus_pago",label:"ESTATUS DE PAGO",type:"text",formula:true,fn:()=>{const fob=pf("invoice_fob");if(!fob)return"";const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");return(base+0.005>=fob)?"✅ CANCELADO":"⏳ PENDIENTE";}},]},{name:"Notas / Observaciones",color:"#374151",fields:[{id:"notas",label:"NOTAS / OBSERVACIONES",type:"textarea"},]}];let records=[];let editIdx=null;let allIds=[];let chartInstances={};let _fbListener=null;let _fbListenerYear=null;let _lastSaveTs=0;function fbStartListener(yr){if(_fbListener&&_fbListenerYear){try{fbRef(_fbListenerYear).off('value',_fbListener);}catch(e){}
+const SECTIONS=[{name:"Identificación",color:"#1F3864",fields:[{id:"ref_roman",label:"REF.ROMAN",type:"text"},{id:"pi",label:"PI",type:"text"},{id:"ref_proveedor",label:"REF PROVEEDOR",type:"text"},{id:"agente_aduanas",label:"AGENTE DE ADUANAS",type:"datalist",listId:"dl-agente_aduanas"},{id:"orden_servicio",label:"ORDEN DE SERVICIO",type:"text"},{id:"ref_aci",label:"REF ACI (AGENTE DE CARGA)",type:"text"},{id:"cntr_anio",label:"N° CNTR DEL AÑO",type:"text",formula:true},]},{name:"Proveedor / Mercadería",color:"#2E75B6",fields:[{id:"encargado_china",label:"PROVEEDOR-ENCARGADO",type:"text"},{id:"proveedor",label:"PROVEEDOR",type:"datalist",listId:"dl-proveedores"},{id:"mercaderia",label:"MERCADERÍA (una por línea)",type:"textarea"},{id:"fecha_pedido",label:"FECHA DE PEDIDO",type:"date"},{id:"t_produccion",label:"T. EST. PRODUCCIÓN (días)",type:"number",postRender:()=>{const fp=document.getElementById('f_fecha_pedido');const tp=document.getElementById('f_t_produccion');const upd=()=>{let el=document.getElementById('rtl-display');if(!el){el=document.createElement('div');el.id='rtl-display';el.style='font-size:11px;margin-top:4px;padding:4px 8px;border-radius:4px;font-weight:700';tp.parentNode.appendChild(el);}const fpv=fp?fp.value:'';const tpv=tp?tp.value:'';const dt=calcRTL(fpv,tpv);if(!dt){el.style.display='none';return;}const diff=Math.floor((dt-new Date().setHours(0,0,0,0))/(864e5));const str=formatRTL(dt);el.style.display='';if(diff<0){el.style.background='#ffebee';el.style.color='#c62828';el.textContent='🚦 RTL: '+str+' (vencido hace '+ Math.abs(diff)+' días)';}else if(diff<=7){el.style.background='#fff3e0';el.style.color='#e65100';el.textContent='🚦 RTL: '+str+' (en '+diff+' días ⚠️)';}else{el.style.background='#e8f5e9';el.style.color='#2e7d32';el.textContent='🚦 RTL: '+str+' (en '+diff+' días)';}};if(fp)fp.addEventListener('input',upd);if(tp)tp.addEventListener('input',upd);upd();}},{id:"aci",label:"ACI (INTERMEDIARIO)",type:"text"},{id:"contacto_aci",label:"CONTACTO ACI",type:"text"},]},{name:"Logística / Flete",color:"#375623",fields:[{id:"fecha_cot_flete",label:"FECHA COTIZACIÓN FLETE",type:"date"},{id:"puerto_origen",label:"PUERTO DE ORIGEN",type:"select",opts:["","SHANGHAI","NINGBO","GUANGZHOU","SHENZHEN","TIANJIN","QINGDAO","XIAMEN","DALIAN","HONG KONG","BUSAN","SINGAPORE","OTRO"]},{id:"naviera",label:"NAVIERA",type:"datalist",listId:"dl-naviera"},{id:"servicio_naviera",label:"SERVICIO",type:"text"},{id:"nombre_nave",label:"NOMBRE DE LA NAVE",type:"text"},{id:"cut_off",label:"CUT OFF",type:"date"},{id:"etd_pactado",label:"ETD PACTADO",type:"date"},{id:"etd_real",label:"ETD REAL",type:"date"},{id:"tt_dias",label:"T/T (días)",type:"number",formula:true,fn:()=>{const e=v("etd_real"),l=v("fecha_llegada");if(e&&l&&e!=='-'&&l!=='-'){const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};return Math.round((new Date(toISO(l))-new Date(toISO(e)))/86400000);}return"";}},{id:"tipo_tt",label:"TIPO T/T",type:"select",opts:["","DIRECTO","TRANSBORDO","LCL","FCL","OTRO"]},{id:"eta",label:"ETA PACTADO",type:"date"},{id:"fecha_llegada",label:"ETA REAL",type:"date",hora:"hora_eta_real"},{id:"sobretiempo",label:"DÍAS DE RETRASO",type:"number",formula:true,fn:()=>{const eta=v("eta"),ll=v("fecha_llegada");if(eta&&ll&&eta!=='-'&&ll!=='-'){const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};const diff=Math.round((new Date(toISO(ll))-new Date(toISO(eta)))/86400000);return diff>0?diff:"";}return"";}},{id:"pto",label:"PTO",type:"text"},{id:"sobreestadia",label:"SOBREESTADÍA CTNR",type:"text"},{id:"fecha_dev_ctnr",label:"FECHA DEV. CONTENEDOR",type:"date"},{id:"fecha_max_dev_ctnr",label:"FECHA MÁX. DEVOLUCIÓN CNTR",type:"text",formula:true,fn:()=>{const eta=v("fecha_llegada"),sob=v("sobreestadia");if(!eta||eta==='-')return"";const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};const base=new Date(toISO(eta));if(isNaN(base))return"";const days=parseInt(sob)||0;base.setDate(base.getDate()+days-1);return String(base.getDate()).padStart(2,'0')+'/'+String(base.getMonth()+1).padStart(2,'0')+'/'+base.getFullYear();}},{id:"almacen_dev_ctnr",label:"ALMACÉN DEV. CONTENEDOR VACÍO",type:"datalist",listId:"dl-almacen_dev_ctnr"},{id:"cobertura",label:"COBERTURA (ALL IN)",type:"select",opts:["","ALL IN","FLETE PREPAGADO","FLETE PAGADO DESTINO","C&F","FOB","EXW","OTRO"]},{id:"flete",label:"FLETE USD",type:"number"},{id:"contacto_aci_origen",label:"CONTACTO ACI ORIGEN",type:"text"},{id:"empresa_aci",label:"EMPRESA ACI",type:"text"},{id:"telf_aci",label:"TELF. ACI",type:"text"},{id:"email_aci",label:"EMAIL ACI",type:"email"},]},{name:"Documentos / Carga",color:"#C55A11",fields:[{id:"n_factura",label:"N° FACTURA",type:"text"},{id:"fecha_factura",label:"FECHA DE FACTURA",type:"date"},{id:"invoice_fob",label:"INVOICE (FOB) USD",type:"number"},{id:"seguro",label:"SEGURO USD",type:"number"},{id:"n_seguro",label:"N° PÓLIZA DE SEGURO",type:"text"},{id:"valor_cif",label:"VALOR CIF USD",type:"number",formula:true,fn:()=>{const f=pf("invoice_fob"),fl=pf("flete"),s=pf("seguro");if(f)return(f+fl+s).toFixed(2);return"";}},{id:"booking",label:"BOOKING",type:"text"},{id:"n_ctnr",label:"N° CTNR",type:"text"},{id:"n_precinto",label:"N° PRECINTO",type:"text"},{id:"bl_master",label:"BL MASTER",type:"text"},{id:"bl_house",label:"BL HOUSE",type:"text"},{id:"tipo_ctnr",label:"TIPO CTNR",type:"select",opts:["","20'ST","40'ST","40'HC","40'HQ","LCL","OTRO"]},{id:"peso_total",label:"PESO TOTAL (kg)",type:"number"},{id:"bultos",label:"BULTOS",type:"number"},{id:"volumen",label:"VOLUMEN (CBM)",type:"number"},{id:"direccionamiento",label:"DIRECCIONAMIENTO",type:"datalist",listId:"dl-direccionamiento"},]},{name:"Aduana – Numeración",color:"#4B2066",fields:[{id:"dam",label:"DAM",type:"text"},{id:"n_manifiesto",label:"N° MANIFIESTO",type:"text"},{id:"fecha_numeracion",label:"FECHA DE NUMERACIÓN",type:"date"},{id:"canal",label:"CANAL",type:"select",opts:["","ROJO","NARANJA","VERDE"]},{id:"cert_origen",label:"CERTIFICADO DE ORIGEN",type:"select",opts:["","CON CERTIFICADO DE ORIGEN","SIN CERTIFICADO DE ORIGEN"]},{id:"monto_garantizar",label:"MONTO A GARANTIZAR (USD)",type:"number"},{id:"forma_garantia",label:"FORMA DE GARANTÍA",type:"select",opts:["","-","GARANTÍA GLOBAL","CARTA FIANZA"]},{id:"n_garantia",label:"N° GARANTÍA",type:"datalist",listId:"dl-n_garantia"},{id:"percepcion",label:"PERCEPCIÓN (S/)",type:"number"},{id:"max_pago_garantia",label:"MAX FECHA PAGO PERCEPCIÓN",type:"date"},{id:"fecha_pago_garantia",label:"FECHA PAGO PERCEPCIÓN",type:"date"},{id:"banco_garantia",label:"BANCO PERCEPCIÓN",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"tributos",label:"TRIBUTOS NO IMPUGNADOS (USD)",type:"number"},{id:"max_pago_tributos",label:"MAX FECHA PAGO TRIBUTOS",type:"date"},{id:"fecha_pago_tributos",label:"FECHA PAGO TRIBUTOS",type:"date"},]},{name:"Transporte / Aforo",color:"#1F6650",fields:[{id:"transportista",label:"TRANSPORTISTA",type:"text"},{id:"almacen_destino",label:"ALMACÉN DE DESPACHO",type:"select",opts:["","-","ALMACEN KM 07","ALMACEN RAIMONDI","ALMACEN CENTENARIO","OTRO"]},{id:"fecha_despacho_lima",label:"FECHA DESPACHO LIMA",type:"date",hora:"hora_despacho_lima"},{id:"llegada_pucallpa",label:"LLEGADA A PUCALLPA",type:"date",hora:"hora_llegada_pucallpa"},{id:"fecha_envio_aforo",label:"FECHA ENVÍO AFORO",type:"date"},{id:"aforo",label:"AFORO (PUCALLPA)",type:"text"},{id:"agente_local",label:"ESPECIALISTA PUCALLPA",type:"text"},{id:"fecha_desafectacion",label:"FECHA DESAFECTACIÓN",type:"date"},]},{name:"Pagos al Proveedor",color:"#7B3F00",fields:[{id:"anticipo1",label:"ANTICIPO 1 USD",type:"number"},{id:"fecha_ant1",label:"FECHA PAGO ANT1",type:"date"},{id:"banco_ant1",label:"BANCO ANT1",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_ant1",label:"NUM OP ANT1",type:"text"},{id:"swift_ant1",label:"SWIFT ANT1",type:"text"},{id:"comision_ant1",label:"COMISIÓN ANT1",type:"number"},{id:"saldo_favor",label:"SALDO A FAVOR",type:"number"},{id:"anticipo2",label:"ANTICIPO 2 USD",type:"number"},{id:"fecha_ant2",label:"FECHA PAGO ANT2",type:"date"},{id:"banco_ant2",label:"BANCO ANT2",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_ant2",label:"NUM OP ANT2",type:"text"},{id:"swift_ant2",label:"SWIFT ANT2",type:"text"},{id:"comision_ant2",label:"COMISIÓN ANT2",type:"number"},{id:"cancelacion",label:"CANCELACIÓN USD",type:"number"},{id:"fecha_cancel",label:"FECHA PAGO CANCELACIÓN",type:"date"},{id:"banco_cancel",label:"BANCO CANCELACIÓN",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_cancel",label:"NUM OP CANCELACIÓN",type:"text"},{id:"swift_cancel",label:"SWIFT CANCELACIÓN",type:"text"},{id:"comision_cancel",label:"COMISIÓN CANCELACIÓN",type:"number"},{id:"total_comision",label:"TOTAL COMISIÓN",type:"number",formula:true,fn:()=>{const s=pf("comision_ant1")+pf("comision_ant2")+pf("comision_cancel");return s?(s).toFixed(2):"";}},{id:"total_enviado",label:"TOTAL ENVIADO AL PROVEEDOR",type:"number",formula:true,fn:()=>{const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion");const com=pf("comision_ant1")+pf("comision_ant2")+pf("comision_cancel");return(base+com)>0?(base+com).toFixed(2):"";}},{id:"total_sin_comision",label:"TOTAL SIN COMISIÓN",type:"number",formula:true,fn:()=>{const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");return base?base.toFixed(2):"";}},{id:"saldo_pendiente",label:"SALDO PENDIENTE POR PAGAR",type:"number",formula:true,fn:()=>{const fob=pf("invoice_fob");if(!fob)return"";const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");const rem=fob-base;return(rem>0.005?rem:0).toFixed(2);}},{id:"estatus_pago",label:"ESTATUS DE PAGO",type:"text",formula:true,fn:()=>{const fob=pf("invoice_fob");if(!fob)return"";const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");return(base+0.005>=fob)?"✅ CANCELADO":"⏳ PENDIENTE";}},]},{name:"Notas / Observaciones",color:"#374151",fields:[{id:"notas",label:"NOTAS / OBSERVACIONES",type:"textarea"},]}];let records=[];let editIdx=null;let allIds=[];let chartInstances={};let _fbListener=null;let _fbListenerYear=null;let _lastSaveTs=0;function fbStartListener(yr){if(_fbListener&&_fbListenerYear){try{fbRef(_fbListenerYear).off('value',_fbListener);}catch(e){}
 _fbListener=null;_fbListenerYear=null;}
 const handler=snap=>{if(_fbListenerYear!==yr)return;const data=snap.val();let incoming=[];if(data){incoming=Array.isArray(data)?data:Object.values(data);}
 incoming=dedupeRecordsArray(incoming.filter(Boolean));if(Date.now()-_lastSaveTs<800)return;if(JSON.stringify(incoming)===JSON.stringify(records))return;_fbCache[yr]=incoming;records=incoming;updateStatus();updateAnioPickers();poblarFiltrosRapidos();setTimeout(refreshAllDatalists,50);renderTabla();fbShowSyncBanner();};_fbListener=handler;_fbListenerYear=yr;fbRef(yr).on('value',handler);}
@@ -1719,7 +1723,7 @@ function buildForm(){const cont=document.getElementById("form-sections");SECTION
             <input type="text" id="f_${f.id}_otro" placeholder="Escribe el valor..." style="display:none;margin-top:3px;width:100%;height:28px;padding:0 8px;border:1px solid #cdd5e5;border-radius:4px;font-size:12px;font-family:inherit" oninput="recalc();refreshFieldStyle(document.getElementById('f_${f.id}'))">`;}else{fd.innerHTML=`<label>${f.label}</label><select id="f_${f.id}" onchange="recalc();refreshFieldStyle(this)">${(f.opts||[]).map(o=>`<option value="${o}">${o||"—"}</option>`).join("")}</select>`;}}else if(f.type==="datalist"){fd.innerHTML=`<label style="display:flex;align-items:center;gap:6px">${f.label} <span onclick="gestionarLista('${f.id}','${f.label}',this)" style="cursor:pointer;font-size:9px;background:#e8edf5;color:#1a4fad;padding:1px 6px;border-radius:3px;font-weight:700;letter-spacing:.2px">✏️ Editar lista</span></label><div class="ac-wrap"><input type="text" id="f_${f.id}" data-ac="${f.id}" oninput="acOnInput(this);recalc();refreshFieldStyle(this)" onfocus="acOpen(this)" onkeydown="acKey(event,this)" placeholder="Escribe o selecciona..." autocomplete="off"><div class="ac-dropdown" id="acd_${f.id}"></div></div>`;}else if(f.formula){fd.innerHTML=`<label>${f.label}</label><input type="text" id="f_${f.id}" readonly placeholder="—calculado—">`;}else if(f.type==='date'){fd.innerHTML=`<label>${f.label}</label><input type="text" id="f_${f.id}" oninput="recalc();refreshFieldStyle(this)" placeholder="dd/mm/yyyy o -" maxlength="10">`+(f.hora?`<div class="hora-row"><input type="text" id="f_${f.hora}_t" inputmode="numeric" maxlength="5" placeholder="hh:mm" title="Hora (ej. 03:30)" oninput="horaOnInput('${f.hora}')" onblur="horaOnInput('${f.hora}',true)"><select id="f_${f.hora}_ap" title="AM / PM" onchange="horaOnInput('${f.hora}',true)"><option value="">AM/PM</option><option value="AM">AM</option><option value="PM">PM</option></select><input type="hidden" id="f_${f.hora}"></div>`:'');}else{fd.innerHTML=`<label>${f.label}</label><input type="${f.type}" id="f_${f.id}" oninput="recalc();refreshFieldStyle(this)" placeholder="">`;}
 body.appendChild(fd);if(f.postRender){try{f.postRender();}catch(e){}}});div.appendChild(body);cont.appendChild(div);});
   // Sección de Control de Documentos, justo debajo de Notas/Observaciones — no forma parte de SECTIONS (no afecta CSV/exportación)
-  buildImagenesSection(cont);
+  buildImagenesSection(cont);buildCosteoSection(cont);
   const docSecDiv=document.createElement("div");docSecDiv.className="section";
   const docHeader=document.createElement("div");docHeader.className="sec-header";docHeader.style.background="#0f2d5e";
   docHeader.innerHTML=`<div class="sec-dot"></div><h3>📋 Control de Documentos</h3><span class="chevron" id="chev_docwidget">▼</span>`;
@@ -1766,6 +1770,7 @@ function formExtrasSync(ref){
   const h=document.getElementById('f_imagenes');
   if(h&&!h.value.trim()&&ref){const legacy=notaImgGet(ref);if(legacy)h.value=legacy;}   // migra la imagen única antigua
   imgsRender();
+  costeoLoad();
 }
 const _imgsLists={form:[],detail:[]};
 function imgsParse(s){return String(s||'').split(/\s+/).map(x=>x.trim()).filter(x=>/^https?:\/\//i.test(x));}
@@ -1854,6 +1859,220 @@ function buildImagenesSection(cont){
   </div>`;
   d.appendChild(b);cont.appendChild(d);
 }
+/* ===================== COSTEO por IMPO (todo en soles) — consolidación de precio costo por producto ===================== */
+const COSTEO_METODOS={
+  valor:'Proporcional al valor del invoice de cada producto (% costeo)',
+  unidades:'Por unidades (el mismo gasto por cada unidad)',
+  productos:'Partes iguales entre productos (÷ N° de productos y luego ÷ unidades de cada uno)'
+};
+const COSTEO_CONCEPTOS=['Flete internacional','Póliza de seguro','Flete nacional','Servicio logístico y costos operativos','Desembarque grúa','Contenedor alto cubicaje','Visto bueno','Gate in','Pasaje / peaje','Cobro por citas no utilizadas','Servicio extraordinario','Reprogramación de citas','Transporte de contenedor lleno y vacío','Manipuleo de contenedor','Tributos no impugnados','Comisión bancaria','Otros'];
+const COSTEO_PV=['PV LP1 PUCALLPA','PV LP2 PUCALLPA','PV LP3 PUCALLPA','PV LP1 PROVINCIAS','PV LP2 PROVINCIAS','PV LP3 PROVINCIAS'];
+let _cst={tc:'',tcd:'',met:'valor',prods:[],gas:[]};
+function cstNum(x){const n=parseFloat(String(x==null?'':x).replace(/,/g,''));return isNaN(n)?0:n;}
+function cstFmt(n,d){return (isFinite(n)?n:0).toLocaleString('es-PE',{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d});}
+function cstEsc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+function costeoParse(txt){try{const o=JSON.parse(txt);if(o&&typeof o==='object')return{tc:o.tc||'',tcd:o.tcd||'',met:COSTEO_METODOS[o.met]?o.met:'valor',prods:Array.isArray(o.prods)?o.prods:[],gas:Array.isArray(o.gas)?o.gas:[]};}catch(e){}return{tc:'',tcd:'',met:'valor',prods:[],gas:[]};}
+// Cálculo puro (sin DOM)
+function costeoCalc(st){
+  const tc=cstNum(st.tc);
+  const prods=st.prods.map(p=>{
+    const q=cstNum(p.q),pu=cstNum(p.p),usd=q*pu;
+    const pv=(Array.isArray(p.pv)?p.pv:[]).slice(0,6).map(x=>String(x==null?'':x).trim()===''?null:cstNum(x));while(pv.length<6)pv.push(null);
+    return{n:p.n||'',cod:p.cod||'',q,pu,usd,valor:tc>0?usd*tc:null,unitFob:(tc>0&&q>0)?pu*tc:null,pv};});
+  const gas=st.gas.map(g=>{
+    const base=cstNum(g.v),usd=g.m==='USD',t=cstNum(g.tc),ig=cstNum(g.igv)/100,tot=base*(1+ig);
+    return{c:g.c||'',doc:g.doc||'',f:g.f||'',m:usd?'USD':'S/',monto:base,igv:ig,total:tot,tc:t,soles:usd?(t>0?tot*t:null):tot};});
+  const totalGas=gas.reduce((a,g)=>a+(g.soles||0),0);
+  const gasSinTC=gas.filter(g=>g.soles===null&&g.monto>0).length;
+  const act=prods.filter(p=>p.q>0);
+  const units=act.reduce((a,p)=>a+p.q,0),nProd=act.length;
+  const totalUSD=prods.reduce((a,p)=>a+p.usd,0);
+  const totalValor=tc>0?totalUSD*tc:null;
+  let totalPct=0;
+  prods.forEach(p=>{
+    let pct=0;
+    if(p.q>0){
+      if(st.met==='unidades')pct=units?p.q/units:0;
+      else if(st.met==='productos')pct=nProd?1/nProd:0;
+      else pct=totalUSD?p.usd/totalUSD:0;
+    }
+    p.pct=pct;totalPct+=pct;
+    p.gasto=totalGas*pct;
+    p.total=(p.valor!==null&&p.q>0)?p.valor+p.gasto:null;     // C.I.F. S/
+    p.unit=(p.total!==null&&p.q>0)?p.total/p.q:null;          // CV UNIT CIF
+    const pv0=p.pv[0];
+    p.dif=(pv0!==null&&p.unit!==null)?pv0-p.unit:null;
+    p.margen=(p.dif!==null&&pv0>0)?p.dif/pv0:null;
+  });
+  const totalCosto=totalValor===null?null:totalValor+totalGas;
+  return{tc,tcd:cstNum(st.tcd),prods,gas,totalGas,gasSinTC,units,nProd,totalUSD,totalValor,totalCosto,totalPct,
+    gasPorUnidad:units?totalGas/units:null,gasPorProducto:nProd?totalGas/nProd:null,costoPorUnidad:(totalCosto!==null&&units)?totalCosto/units:null};
+}
+function costeoResumenHTML(c,invoiceFob){
+  const W=t=>`<span class="cst-warn">${t}</span>`;
+  const card=(l,val,big)=>`<div class="cst-card${big?' big':''}"><div class="cst-card-l">${l}</div><div class="cst-card-v">${val}</div></div>`;
+  const S=(n,d)=>n===null?W('falta T.C.'):'S/ '+cstFmt(n,d);
+  let avisos='';
+  if(!c.tc&&c.prods.length)avisos+=`<div class="cst-aviso">⚠️ Ingresa el <b>tipo de cambio del invoice</b> para convertir los productos a soles.</div>`;
+  if(c.gasSinTC)avisos+=`<div class="cst-aviso">⚠️ Hay ${c.gasSinTC} gasto(s) en USD sin tipo de cambio — todavía no se suman al costo.</div>`;
+  const inv=cstNum(invoiceFob);
+  if(inv>0&&c.totalUSD>0&&Math.abs(inv-c.totalUSD)>0.01)avisos+=`<div class="cst-aviso">ℹ️ La suma de los productos ($ ${cstFmt(c.totalUSD)}) no coincide con el Invoice FOB registrado en la IMPO ($ ${cstFmt(inv)}).</div>`;
+  const nota=c.nProd?`Costos de importación: S/ ${cstFmt(c.totalGas)} ÷ ${cstFmt(c.units,0)} unidades = <b>S/ ${cstFmt(c.gasPorUnidad,4)}</b> por unidad · ÷ ${c.nProd} producto(s) = <b>S/ ${cstFmt(c.gasPorProducto)}</b> por producto.`:'';
+  return`${avisos}<div class="cst-cards">
+    ${card('INVOICE EN SOLES',S(c.totalValor))}
+    ${card('COSTOS DE IMPORTACIÓN (S/)','S/ '+cstFmt(c.totalGas))}
+    ${card('C.I.F. TOTAL (S/)',S(c.totalCosto),true)}
+    ${card('UNIDADES / PRODUCTOS',cstFmt(c.units,0)+' und. · '+c.nProd+' prod.')}
+    ${card('COSTO IMPORT. POR UNIDAD',c.gasPorUnidad===null?'—':'S/ '+cstFmt(c.gasPorUnidad,4))}
+    ${card('COSTO IMPORT. POR PRODUCTO',c.gasPorProducto===null?'—':'S/ '+cstFmt(c.gasPorProducto))}
+    ${card('CV UNIT CIF PROMEDIO (S/)',c.costoPorUnidad===null?'—':'S/ '+cstFmt(c.costoPorUnidad,4),true)}
+  </div>${nota?`<div class="cst-nota">${nota}</div>`:''}`;
+}
+function costeoSave(){const h=document.getElementById('f_costeo');if(!h)return;const vacio=!_cst.tc&&!_cst.tcd&&!_cst.prods.length&&!_cst.gas.length;h.value=vacio?'':JSON.stringify({tc:_cst.tc,tcd:_cst.tcd,met:_cst.met,prods:_cst.prods,gas:_cst.gas});}
+function costeoLoad(){const h=document.getElementById('f_costeo');_cst=costeoParse(h?h.value:'');
+  const tc=document.getElementById('cst-tc'),tcd=document.getElementById('cst-tcd'),met=document.getElementById('cst-met');
+  if(tc)tc.value=_cst.tc||'';if(tcd)tcd.value=_cst.tcd||'';if(met)met.value=_cst.met;costeoRender();}
+function costeoRender(){
+  const P=document.getElementById('cst-prods'),G=document.getElementById('cst-gas'),V=document.getElementById('cst-pv');if(!P||!G||!V)return;
+  const pad=i=>String(i+1).padStart(2,'0');
+  P.innerHTML=`<table class="cst-table"><thead><tr><th>Nº</th><th>CÓDIGO</th><th>DETALLE DEL PRODUCTO</th><th>Q</th><th>C/U US$</th><th>FOB US$</th><th>CV UNIT FOB S/</th><th>INVOICE S/</th><th>% COSTEO</th><th>COSTOS IMPORT. S/</th><th>C.I.F. S/</th><th>CV UNIT CIF S/</th><th></th></tr></thead><tbody>${
+    _cst.prods.length?_cst.prods.map((p,i)=>`<tr>
+      <td class="cst-dim">${pad(i)}</td>
+      <td><input class="cst-in cod" value="${cstEsc(p.cod)}" placeholder="Código" oninput="costeoSet('prods',${i},'cod',this.value)"></td>
+      <td><input class="cst-in" style="min-width:190px" value="${cstEsc(p.n)}" placeholder="Producto" oninput="costeoSet('prods',${i},'n',this.value)"></td>
+      <td><input class="cst-in num" inputmode="decimal" value="${cstEsc(p.q)}" placeholder="0" oninput="costeoSet('prods',${i},'q',this.value)"></td>
+      <td><input class="cst-in num" inputmode="decimal" value="${cstEsc(p.p)}" placeholder="0.00" oninput="costeoSet('prods',${i},'p',this.value)"></td>
+      <td class="cst-r" id="cst-pusd-${i}"></td><td class="cst-r" id="cst-pufob-${i}"></td><td class="cst-r" id="cst-pval-${i}"></td><td class="cst-r" id="cst-ppct-${i}"></td><td class="cst-r" id="cst-pgas-${i}"></td><td class="cst-r b" id="cst-ptot-${i}"></td><td class="cst-r b" id="cst-punit-${i}"></td>
+      <td><button type="button" class="cst-x" title="Quitar" onclick="costeoDel('prods',${i})">✕</button></td></tr>`).join(''):`<tr><td colspan="13" class="cst-empty">Sin productos — usa “➕ Producto” o “📥 Traer de Mercadería”.</td></tr>`}</tbody>${
+    _cst.prods.length?`<tfoot><tr class="cst-foot"><td colspan="3" style="text-align:left">TOTALES</td><td class="cst-r" id="cst-t-q"></td><td></td><td class="cst-r" id="cst-t-usd"></td><td></td><td class="cst-r" id="cst-t-inv"></td><td class="cst-r" id="cst-t-pct"></td><td class="cst-r" id="cst-t-gas"></td><td class="cst-r" id="cst-t-cif"></td><td></td><td></td></tr></tfoot>`:''}</table>`;
+  G.innerHTML=`<table class="cst-table"><thead><tr><th>N° COMPROBANTE</th><th>CONCEPTO</th><th>MONEDA</th><th>IMPORTE (SIN IGV)</th><th>IGV</th><th>TIPO DE CAMBIO</th><th>FECHA</th><th>MONTO EN S/</th><th></th></tr></thead><tbody>${
+    _cst.gas.length?_cst.gas.map((g,i)=>`<tr>
+      <td><input class="cst-in" style="width:120px" value="${cstEsc(g.doc)}" placeholder="F001-0000" oninput="costeoSet('gas',${i},'doc',this.value)"></td>
+      <td><input class="cst-in" style="min-width:210px" list="cst-conceptos" value="${cstEsc(g.c)}" placeholder="Concepto (flete, seguro, transporte…)" oninput="costeoSet('gas',${i},'c',this.value)"></td>
+      <td><select class="cst-in" onchange="costeoSet('gas',${i},'m',this.value)"><option value="USD" ${g.m==='USD'?'selected':''}>US$</option><option value="S/" ${g.m!=='USD'?'selected':''}>S/</option></select></td>
+      <td><input class="cst-in num" inputmode="decimal" value="${cstEsc(g.v)}" placeholder="0.00" oninput="costeoSet('gas',${i},'v',this.value)"></td>
+      <td><select class="cst-in" onchange="costeoSet('gas',${i},'igv',this.value)"><option value="" ${!g.igv?'selected':''}>Sin IGV</option><option value="18" ${String(g.igv)==='18'?'selected':''}>+ 18%</option></select></td>
+      <td style="white-space:nowrap">${g.m==='USD'?`<input class="cst-in num" style="width:78px" inputmode="decimal" value="${cstEsc(g.tc)}" placeholder="T.C." oninput="costeoSet('gas',${i},'tc',this.value)"> <button type="button" class="cst-mini" title="Usar el tipo de cambio del invoice" onclick="costeoUsarTC(${i},'inv')">= invoice</button> <button type="button" class="cst-mini" title="Usar el tipo de cambio DAM" onclick="costeoUsarTC(${i},'dam')">= DAM</button>`:'<span class="cst-dim">—</span>'}</td>
+      <td><input class="cst-in" style="width:92px" value="${cstEsc(g.f)}" placeholder="dd/mm/aaaa" maxlength="10" oninput="costeoSet('gas',${i},'f',this.value)"></td>
+      <td class="cst-r b" id="cst-gs-${i}"></td>
+      <td><button type="button" class="cst-x" title="Quitar" onclick="costeoDel('gas',${i})">✕</button></td></tr>`).join(''):`<tr><td colspan="9" class="cst-empty">Sin costos de importación — agrega en US$ (pedirá tipo de cambio) o en S/.</td></tr>`}</tbody>${
+    _cst.gas.length?`<tfoot><tr class="cst-foot"><td colspan="7" style="text-align:left">TOTAL COSTOS DE IMPORTACIÓN</td><td class="cst-r" id="cst-t-gs"></td><td></td></tr></tfoot>`:''}</table>`;
+  V.innerHTML=`<table class="cst-table"><thead><tr><th style="text-align:left">DETALLE DEL PRODUCTO</th><th>CV UNIT CIF S/</th>${COSTEO_PV.map(x=>`<th>${x}</th>`).join('')}<th>DIF (PV LP1 PUC − CIF)</th><th>MARGEN</th></tr></thead><tbody>${
+    _cst.prods.length?_cst.prods.map((p,i)=>`<tr><td style="font-weight:700" id="cst-vn-${i}"></td><td class="cst-r b" id="cst-vc-${i}"></td>${COSTEO_PV.map((x,k)=>`<td><input class="cst-in num" style="width:84px" inputmode="decimal" value="${cstEsc((p.pv||[])[k])}" placeholder="0.00" oninput="costeoSetPV(${i},${k},this.value)"></td>`).join('')}<td class="cst-r b" id="cst-vd-${i}"></td><td class="cst-r" id="cst-vm-${i}"></td></tr>`).join(''):`<tr><td colspan="10" class="cst-empty">Agrega productos para registrar sus precios de venta.</td></tr>`}</tbody></table>`;
+  costeoRecalc();
+}
+function costeoRecalc(){
+  const c=costeoCalc(_cst);const $=id=>document.getElementById(id);
+  const W='<span class="cst-warn">falta T.C.</span>';
+  const set=(id,h)=>{const e=$(id);if(e)e.innerHTML=h;};
+  c.prods.forEach((p,i)=>{
+    set('cst-pusd-'+i,'$ '+cstFmt(p.usd));
+    set('cst-pufob-'+i,p.unitFob===null?(p.q>0?W:'—'):cstFmt(p.unitFob,4));
+    set('cst-pval-'+i,p.valor===null?(p.q>0?W:'—'):cstFmt(p.valor));
+    set('cst-ppct-'+i,p.q>0?cstFmt(p.pct*100)+' %':'—');
+    set('cst-pgas-'+i,p.q>0?cstFmt(p.gasto):'—');
+    set('cst-ptot-'+i,p.total===null?'—':cstFmt(p.total));
+    set('cst-punit-'+i,p.unit===null?'—':cstFmt(p.unit,4));
+    set('cst-vn-'+i,cstEsc(p.n)||'—');set('cst-vc-'+i,p.unit===null?'—':cstFmt(p.unit,4));
+    set('cst-vd-'+i,p.dif===null?'—':`<span style="color:${p.dif>=0?'#16693a':'#c62828'}">${cstFmt(p.dif)}</span>`);
+    set('cst-vm-'+i,p.margen===null?'—':`<span style="color:${p.margen>=0?'#16693a':'#c62828'}">${cstFmt(p.margen*100,1)} %</span>`);
+  });
+  set('cst-t-q',cstFmt(c.units,0));set('cst-t-usd','$ '+cstFmt(c.totalUSD));set('cst-t-inv',c.totalValor===null?'—':cstFmt(c.totalValor));
+  set('cst-t-pct',cstFmt(c.totalPct*100)+' %');set('cst-t-gas',cstFmt(c.totalGas));set('cst-t-cif',c.totalCosto===null?'—':cstFmt(c.totalCosto));
+  c.gas.forEach((g,i)=>set('cst-gs-'+i,g.soles===null?(g.monto>0?W:'—'):cstFmt(g.soles)));
+  set('cst-t-gs',cstFmt(c.totalGas));
+  const inv=(document.getElementById('f_invoice_fob')||{}).value;
+  set('cst-sum',costeoResumenHTML(c,inv));
+  costeoSave();
+}
+function costeoSet(list,i,field,val){if(!_cst[list][i])return;_cst[list][i][field]=val;if(list==='gas'&&field==='m'){if(val!=='USD')_cst.gas[i].tc='';costeoRender();}else costeoRecalc();}
+function costeoSetPV(i,k,val){const p=_cst.prods[i];if(!p)return;if(!Array.isArray(p.pv))p.pv=['','','','','',''];p.pv[k]=val;costeoRecalc();}
+function costeoSetTC(val){_cst.tc=val;costeoRecalc();}
+function costeoSetTCD(val){_cst.tcd=val;costeoRecalc();}
+function costeoSetMet(val){_cst.met=COSTEO_METODOS[val]?val:'valor';costeoRecalc();}
+function costeoAddProd(){_cst.prods.push({n:'',cod:'',q:'',p:'',pv:['','','','','','']});costeoRender();}
+function costeoAddGasto(m){_cst.gas.push({doc:'',c:'',m:m,v:'',igv:'',tc:'',f:''});costeoRender();}
+function costeoDel(list,i){_cst[list].splice(i,1);costeoRender();}
+function costeoUsarTC(i,which){const v=which==='dam'?_cst.tcd:_cst.tc;if(!cstNum(v)){toast(which==='dam'?'Primero ingresa el tipo de cambio DAM':'Primero ingresa el tipo de cambio del invoice','danger');return;}_cst.gas[i].tc=String(v);costeoRender();}
+function costeoTraerProductos(){
+  const m=document.getElementById('f_mercaderia');const lines=String(m?m.value:'').split(/\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length){toast('Esta IMPO todavía no tiene Mercadería registrada','danger');return;}
+  let add=0;lines.forEach(n=>{if(!_cst.prods.some(p=>String(p.n||'').toUpperCase()===n.toUpperCase())){_cst.prods.push({n,cod:'',q:'',p:'',pv:['','','','','','']});add++;}});
+  costeoRender();toast(add?('📥 '+add+' producto(s) traído(s) de Mercadería'):'Esos productos ya están en el costeo','info');
+}
+function costeoTraerGastos(){
+  let add=0,conTC=0;[['Flete internacional','flete'],['Póliza de seguro','seguro'],['Tributos no impugnados','tributos']].forEach(([c,id])=>{
+    const val=cstNum((document.getElementById('f_'+id)||{}).value);
+    if(val>0&&!_cst.gas.some(g=>g.c===c)){
+      const usaDAM=(id==='flete'||id==='seguro')&&cstNum(_cst.tcd)>0;if(usaDAM)conTC++;
+      _cst.gas.push({doc:'',c,m:'USD',v:String(val),igv:'',tc:usaDAM?String(_cst.tcd):'',f:''});add++;}});
+  costeoRender();
+  toast(add?('📥 '+add+' gasto(s) traído(s) de la IMPO'+(conTC?' (flete y seguro con T.C. DAM)':' — ingresa su tipo de cambio')):'No hay flete, seguro o tributos para traer (o ya están agregados)',add?'info':'danger');
+}
+function costeoExportarExcel(){
+  if(typeof XLSX==='undefined'){toast('Excel no disponible todavía, intenta de nuevo','danger');return;}
+  const c=costeoCalc(_cst),g=id=>(document.getElementById('f_'+id)||{}).value||'',ref=g('ref_roman')||'IMPO';
+  const liq=[['LIQUIDACIÓN DE IMPORTACIÓN',ref],[],
+    ['PROVEEDOR',g('proveedor')],['INVOICE Nº',g('n_factura'),'Nro. DAM',g('dam')],['Fecha de invoice',g('fecha_factura'),'Fch. numeración',g('fecha_numeracion')],
+    ['Tipo de cambio invoice',c.tc||'','Tipo de cambio DAM',c.tcd||''],['Kilos',g('peso_total'),'Bultos',g('bultos')],['Moneda','SOLES (S/.)','Prorrateo',COSTEO_METODOS[_cst.met]],[],
+    ['CONSOLIDACIÓN DE PRECIO COSTO'],
+    ['Nº','CÓDIGO','DETALLE DEL PRODUCTO','Q','C/U US$','FOB US$','CV UNIT FOB S/','INVOICE S/','% COSTEO','COSTOS DE IMPORTACIÓN S/','C.I.F. S/','CV UNIT CIF S/'],
+    ...c.prods.map((p,i)=>[String(i+1).padStart(2,'0'),p.cod,p.n,p.q,p.pu,p.usd,p.unitFob,p.valor,p.pct*100,p.gasto,p.total,p.unit]),
+    ['','','TOTALES',c.units,'',c.totalUSD,'',c.totalValor,c.totalPct*100,c.totalGas,c.totalCosto,c.costoPorUnidad],[],
+    ['PRECIO DE VENTA ACTUALIZADO'],['DETALLE DEL PRODUCTO','CV UNIT CIF S/',...COSTEO_PV,'DIF (PV LP1 PUC − CIF)','MARGEN %'],
+    ...c.prods.map(p=>[p.n,p.unit,...p.pv,p.dif,p.margen===null?null:p.margen*100])];
+  const rea=[['COSTOS REALES DE LA IMPORTACIÓN',ref],[],['N° COMPROBANTE','DETALLE','MONEDA','IMPORTE (SIN IGV)','IGV %','IMPORTE TOTAL','TIPO DE CAMBIO','FECHA','TOTAL SOLES'],
+    ...c.gas.map(x=>[x.doc,x.c,x.m==='USD'?'US$':'S/',x.monto,x.igv*100,x.total,x.m==='USD'?x.tc:'',x.f,x.soles]),['','TOTAL','','','','','','',c.totalGas]];
+  const wb=XLSX.utils.book_new();
+  const w1=XLSX.utils.aoa_to_sheet(liq);w1['!cols']=[{wch:6},{wch:14},{wch:34},{wch:10},{wch:12},{wch:14},{wch:16},{wch:16},{wch:12},{wch:24},{wch:16},{wch:16}];
+  const w2=XLSX.utils.aoa_to_sheet(rea);w2['!cols']=[{wch:18},{wch:44},{wch:9},{wch:16},{wch:8},{wch:16},{wch:14},{wch:12},{wch:16}];
+  XLSX.utils.book_append_sheet(wb,w1,'LIQUIDACION');XLSX.utils.book_append_sheet(wb,w2,'COSTOS REALES');
+  XLSX.writeFile(wb,'Costeo_'+String(ref).replace(/[^\w\-]+/g,'_')+'.xlsx');
+}
+function costeoDetailHTML(r){
+  if(!r||!r.costeo)return'';
+  const st=costeoParse(r.costeo);if(!st.prods.length&&!st.gas.length)return'';
+  const c=costeoCalc(st),W='<span class="cst-warn">falta T.C.</span>';
+  const prods=c.prods.map((p,i)=>`<tr><td class="cst-dim">${String(i+1).padStart(2,'0')}</td><td>${cstEsc(p.cod)}</td><td style="font-weight:700;text-align:left">${cstEsc(p.n)||'—'}</td><td class="cst-r">${cstFmt(p.q,0)}</td><td class="cst-r">$ ${cstFmt(p.usd)}</td><td class="cst-r">${p.valor===null?W:cstFmt(p.valor)}</td><td class="cst-r">${p.q>0?cstFmt(p.pct*100)+' %':'—'}</td><td class="cst-r">${p.q>0?cstFmt(p.gasto):'—'}</td><td class="cst-r b">${p.total===null?'—':cstFmt(p.total)}</td><td class="cst-r b">${p.unit===null?'—':cstFmt(p.unit,4)}</td></tr>`).join('');
+  const gas=c.gas.map(g=>`<tr><td>${cstEsc(g.doc)}</td><td style="font-weight:700;text-align:left">${cstEsc(g.c)||'—'}</td><td class="cst-r">${g.m==='USD'?'US$ ':'S/ '}${cstFmt(g.monto)}${g.igv?' + IGV':''}</td><td class="cst-r">${g.m==='USD'?(g.tc>0?cstFmt(g.tc,3):'—'):'—'}</td><td>${cstEsc(g.f)}</td><td class="cst-r b">${g.soles===null?W:cstFmt(g.soles)}</td></tr>`).join('');
+  const hayPV=c.prods.some(p=>p.pv.some(x=>x!==null));
+  const pvs=hayPV?`<div style="overflow-x:auto;margin-top:8px"><table class="cst-table"><thead><tr><th style="text-align:left">PRECIO DE VENTA</th><th>CV UNIT CIF</th>${COSTEO_PV.map(x=>`<th>${x}</th>`).join('')}<th>DIF</th><th>MARGEN</th></tr></thead><tbody>${c.prods.map(p=>`<tr><td style="font-weight:700;text-align:left">${cstEsc(p.n)||'—'}</td><td class="cst-r">${p.unit===null?'—':cstFmt(p.unit,4)}</td>${p.pv.map(x=>`<td class="cst-r">${x===null?'—':cstFmt(x)}</td>`).join('')}<td class="cst-r b">${p.dif===null?'—':cstFmt(p.dif)}</td><td class="cst-r">${p.margen===null?'—':cstFmt(p.margen*100,1)+' %'}</td></tr>`).join('')}</tbody></table></div>`:'';
+  return`<div class="detail-section"><h4 style="background:#92400e">🧮 Costeo (S/) — T.C. invoice ${c.tc?cstFmt(c.tc,3):'—'}${c.tcd?' · T.C. DAM '+cstFmt(c.tcd,3):''} · ${st.met==='unidades'?'por unidades':st.met==='productos'?'partes iguales por producto':'proporcional al valor'}</h4>
+    <div style="overflow-x:auto"><table class="cst-table"><thead><tr><th>Nº</th><th>CÓDIGO</th><th style="text-align:left">DETALLE DEL PRODUCTO</th><th>Q</th><th>FOB US$</th><th>INVOICE S/</th><th>% COSTEO</th><th>COSTOS IMPORT. S/</th><th>C.I.F. S/</th><th>CV UNIT CIF S/</th></tr></thead><tbody>${prods}</tbody></table></div>
+    ${gas?`<div style="overflow-x:auto;margin-top:8px"><table class="cst-table"><thead><tr><th>N° COMPROBANTE</th><th style="text-align:left">COSTO DE IMPORTACIÓN</th><th>IMPORTE</th><th>T.C.</th><th>FECHA</th><th>MONTO EN S/</th></tr></thead><tbody>${gas}</tbody></table></div>`:''}
+    ${pvs}
+    <div style="margin-top:8px">${costeoResumenHTML(c,r.invoice_fob)}</div></div>`;
+}
+function buildCosteoSection(cont){
+  if(!allIds.includes('costeo'))allIds.push('costeo');
+  const d=document.createElement('div');d.className='section';
+  const hd=document.createElement('div');hd.className='sec-header';hd.style.background='#92400e';
+  hd.innerHTML='<div class="sec-dot"></div><h3>🧮 Costeo de la IMPO (en soles)</h3><span class="chevron" id="chev_costeo">▼</span>';
+  hd.onclick=()=>toggleSec('costeo');d.appendChild(hd);
+  const b=document.createElement('div');b.className='sec-body';b.id='secbody_costeo';
+  b.innerHTML=`<div style="grid-column:1/-1">
+    <datalist id="cst-conceptos">${COSTEO_CONCEPTOS.map(x=>`<option value="${x}">`).join('')}</datalist>
+    <div class="cst-bar">
+      <div class="cst-tcbox"><label>TIPO DE CAMBIO DEL INVOICE (S/ por US$)</label><input id="cst-tc" class="cst-in num" inputmode="decimal" placeholder="Ej. 3.368" oninput="costeoSetTC(this.value)"></div>
+      <div class="cst-tcbox"><label>TIPO DE CAMBIO DAM (S/ por US$)</label><input id="cst-tcd" class="cst-in num" inputmode="decimal" placeholder="Ej. 3.425" oninput="costeoSetTCD(this.value)"></div>
+      <div class="cst-metbox"><label>PRORRATEO DE LOS COSTOS DE IMPORTACIÓN</label><select id="cst-met" class="cst-in" onchange="costeoSetMet(this.value)">${Object.entries(COSTEO_METODOS).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></div>
+      <button type="button" class="btn orange" onclick="costeoExportarExcel()">📥 Excel</button>
+    </div>
+    <div class="cst-h">1️⃣ Consolidación de precio costo por producto <span>(precio en US$ → INVOICE en S/ con el T.C. del invoice)</span>
+      <span class="cst-hb"><button type="button" class="btn" onclick="costeoTraerProductos()">📥 Traer de Mercadería</button> <button type="button" class="btn primary" onclick="costeoAddProd()">➕ Producto</button></span></div>
+    <div class="cst-scroll" id="cst-prods"></div>
+    <div class="cst-h">2️⃣ Costos de importación <span>(en US$ pide tipo de cambio · en S/ va directo · IGV opcional)</span>
+      <span class="cst-hb"><button type="button" class="btn" onclick="costeoTraerGastos()">📥 Flete, seguro y tributos de la IMPO</button> <button type="button" class="btn primary" onclick="costeoAddGasto('USD')">➕ Gasto en US$</button> <button type="button" class="btn green" onclick="costeoAddGasto('S/')">➕ Gasto en S/</button></span></div>
+    <div class="cst-scroll" id="cst-gas"></div>
+    <div class="cst-h">3️⃣ Resultado <span>(costos de importación ÷ unidades y ÷ productos importados)</span></div>
+    <div id="cst-sum"></div>
+    <div class="cst-h">4️⃣ Precio de venta actualizado <span>(opcional · compara el CV UNIT CIF con PV LP1 Pucallpa)</span></div>
+    <div class="cst-scroll" id="cst-pv"></div>
+    <textarea id="f_costeo" style="display:none"></textarea>
+  </div>`;
+  d.appendChild(b);cont.appendChild(d);
+  costeoLoad();
+}
 function toggleSec(si){const b=document.getElementById("secbody_"+si);const c=document.getElementById("chev_"+si);b.classList.toggle("collapsed");c.textContent=b.classList.contains("collapsed")?"▶":"▼";}
 function guardar(){const ref=v("ref_roman");if(!ref){toast("Ingresa al menos el REF.ROMAN","danger");return;}
 recalc();const dateIds=new Set(SECTIONS.flatMap(s=>s.fields).filter(f=>f.type==='date').map(f=>f.id));const row={};allIds.forEach(id=>{const raw=v(id);row[id]=dateIds.has(id)?parseInputDate(raw):raw;});row._saved_at=new Date().toISOString();if(editIdx!==null){row._created_at=records[editIdx]._created_at||row._saved_at;records[editIdx]=row;toast("Registro "+ref+" actualizado ✓");editIdx=null;document.getElementById('edit-indicator').style.display='none';}else{const dup=records.findIndex(r=>r.ref_roman===ref);if(dup>=0){if(!confirm("Ya existe un registro con REF "+ref+". ¿Deseas reemplazarlo?"))return;row._created_at=records[dup]._created_at||row._saved_at;records[dup]=row;toast("Registro "+ref+" reemplazado ✓","info");}else{row._created_at=row._saved_at;records.push(row);recalcCntrAnioOrder(records);const elCntr=document.getElementById('f_cntr_anio');if(elCntr)elCntr.value=row.cntr_anio;toast("Registro "+ref+" guardado ✓ — N°"+row.cntr_anio+" del año");}}
@@ -1938,6 +2157,7 @@ function mostrarDetalle(idx){const r=records[idx];document.getElementById('modal
       ${sec.name==='Notas / Observaciones'?imgsDetailHTML(r):''}
     </div>
   `).join('')+`
+    ${costeoDetailHTML(r)}
     <div class="detail-section">
       <h4 style="background:#0f2d5e">📋 Control de Documentos</h4>
       <div style="padding:12px 16px" id="doc-widget-detail">${docWidgetHTML(r.ref_roman,'doc-widget-detail')}</div>
@@ -1983,11 +2203,196 @@ function closeChartModal(){
   if(_chartModalInstance){ try{_chartModalInstance.destroy();}catch(e){} _chartModalInstance=null; }
 }
 
+/* ===================== Resúmenes: pestañas principales (dimensión) × sub-pestañas (vista) ===================== */
+function resumenNum(v){const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isNaN(n)?0:n;}
+function resumenUSD(n){return '$ '+n.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function resumenFmtN(n,d){return n.toLocaleString('es-PE',{minimumFractionDigits:0,maximumFractionDigits:d||0});}
+function resumenAvg(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;}
+function resumenSum(a,f){return a.reduce((x,r)=>x+resumenNum(r[f]),0);}
+function resumenGrupos(data,campo){const g={};data.forEach(r=>{const k=(r[campo]||'').toString().trim().toUpperCase();if(!k)return;(g[k]=g[k]||[]).push(r);});return Object.entries(g).sort((a,b)=>b[1].length-a[1].length);}
+function resumenRetColor(x){return x>7?'#c62828':x>3?'#b26a00':'#16693a';}
+function resumenRetraso(r){const s=parseFloat(r.sobretiempo);if(!isNaN(s))return s;const e=parseAnyDateToObj(r.eta),l=parseAnyDateToObj(r.fecha_llegada);if(!e||!l)return 0;return Math.round((l-e)/86400000);}
+function resumenRetCell(arr){const a=resumenAvg(arr.map(resumenRetraso).filter(n=>n>0));return a===null?'—':{t:'+'+a.toFixed(1)+' d',c:resumenRetColor(a)};}
+function resumenHoraAMin(h){const m=String(h||'').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);if(!m)return null;let hh=+m[1];const ap=(m[3]||'').toUpperCase();if(ap==='PM'&&hh<12)hh+=12;if(ap==='AM'&&hh===12)hh=0;return hh*60+(+m[2]);}
+function resumenTraslado(r){const a=parseAnyDateToObj(r.fecha_despacho_lima),b=parseAnyDateToObj(r.llegada_pucallpa);if(!a||!b)return null;let ms=b-a;const m1=resumenHoraAMin(r.hora_despacho_lima),m2=resumenHoraAMin(r.hora_llegada_pucallpa);if(m1!==null&&m2!==null)ms+=(m2-m1)*60000;const d=ms/86400000;return d<0?null:d;}
+const RESUMEN_MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+// Pestañas principales: por qué se agrupan las importaciones
+const RESUMEN_DIMS={
+  puertos:       {icon:'🚢',head:'PUERTO DE ORIGEN',short:'puerto',campo:'puerto_origen',def:'tiempos'},
+  navieras:      {icon:'🛳️',head:'NAVIERA',short:'naviera',campo:'naviera',def:'cantidad'},
+  acis:          {icon:'🌐',head:'ACI (INTERMEDIARIO)',short:'ACI',campo:'aci',def:'cantidad'},
+  proveedores:   {icon:'🏭',head:'PROVEEDOR',short:'proveedor',campo:'proveedor',def:'cantidad'},
+  transportistas:{icon:'🚛',head:'TRANSPORTISTA',short:'transportista',campo:'transportista',def:'tiempos'},
+  aduanas:       {icon:'🛃',head:'AGENTE DE ADUANAS',short:'agente de aduanas',campo:'agente_aduanas',def:'aduana'},
+  mensual:       {icon:'📅',head:'MES (ETA REAL)',short:'mes',mes:true,def:'cantidad',info:'Se agrupa por ETA real; si no existe, por ETA pactado'},
+};
+// Sub-pestañas: qué se mide de cada grupo
+const RESUMEN_VIEWS={
+  cantidad:{label:'📦 Cantidad',info:'Bultos, peso y volumen suman lo registrado en cada IMPO',
+    heads:['N° IMPORT.','% DEL TOTAL',"CTNR 20' / 40' / LCL",'BULTOS','PESO TOTAL (KG)','VOLUMEN (CBM)'],
+    row:(a,n)=>{const t=p=>a.filter(r=>String(r.tipo_ctnr||'').toUpperCase().startsWith(p)).length;
+      return[a.length,Math.round(a.length/n*100)+'%',t('20')+' / '+t('40')+' / '+t('LCL'),resumenFmtN(resumenSum(a,'bultos')),resumenFmtN(resumenSum(a,'peso_total'),2),resumenFmtN(resumenSum(a,'volumen'),2)];},
+    chart:{title:'N° de importaciones',val:a=>a.length,axis:'N° importaciones'}},
+  costos:{label:'💰 Costos',info:'FOB prom. = FOB total / importaciones con FOB · Flete % = flete / FOB (solo las que tienen ambos)',
+    heads:['FOB TOTAL','FLETE TOTAL','SEGURO TOTAL','CIF TOTAL','FOB PROM. / IMPORT.','FLETE % DEL FOB'],
+    row:a=>{const fob=resumenSum(a,'invoice_fob');const nF=a.filter(r=>resumenNum(r.invoice_fob)>0).length;
+      const par=a.filter(r=>resumenNum(r.flete)>0&&resumenNum(r.invoice_fob)>0);const pf=resumenSum(par,'flete'),pfob=resumenSum(par,'invoice_fob');
+      return[resumenUSD(fob),resumenUSD(resumenSum(a,'flete')),resumenUSD(resumenSum(a,'seguro')),resumenUSD(resumenSum(a,'valor_cif')),nF?resumenUSD(fob/nF):'—',pfob?(pf/pfob*100).toFixed(1)+'%':'—'];},
+    chart:{title:'FOB total (USD)',val:a=>resumenSum(a,'invoice_fob'),axis:'USD'}},
+  pagos:{label:'💳 Pagos',info:'Según el ESTATUS DE PAGO y los montos enviados al proveedor en cada IMPO',
+    heads:['TOTAL ENVIADO AL PROV.','COMISIONES','SALDO PENDIENTE','CANCELADAS','PENDIENTES'],
+    row:a=>{const sp=resumenSum(a,'saldo_pendiente');const c=t=>a.filter(r=>String(r.estatus_pago||'').includes(t)).length;
+      return[resumenUSD(resumenSum(a,'total_enviado')),resumenUSD(resumenSum(a,'total_comision')),sp>0?{t:resumenUSD(sp),c:'#c62828'}:resumenUSD(sp),c('CANCELADO'),c('PENDIENTE')];},
+    chart:{title:'Saldo pendiente por pagar (USD)',val:a=>resumenSum(a,'saldo_pendiente'),axis:'USD'}},
+  tiempos:{label:'⏱️ Tiempos',info:'T/T = ETD real → ETA real · Puntuales = ETA real ≤ ETA pactado · Traslado = Despacho Lima → Llegada Pucallpa',
+    heads:['T/T PROMEDIO','T/T MÍN / MÁX','RETRASO PROM.','% PUNTUALES','TRASLADO LIMA → PUCALLPA','CON DATO T/T'],
+    row:a=>{const tts=a.map(r=>parseFloat(r.tt_dias)).filter(n=>n>0);const avg=resumenAvg(tts);
+      const ev=a.filter(r=>parseAnyDateToObj(r.eta)&&parseAnyDateToObj(r.fecha_llegada));const pun=ev.filter(r=>resumenRetraso(r)<=0).length;
+      const tr=resumenAvg(a.map(resumenTraslado).filter(n=>n!==null));
+      return[avg===null?'—':avg.toFixed(1)+' d',tts.length?Math.min(...tts)+' / '+Math.max(...tts)+' d':'—',resumenRetCell(a),ev.length?Math.round(pun/ev.length*100)+'%':'—',tr===null?'—':tr.toFixed(1)+' d',tts.length+'/'+a.length];},
+    chart:{title:'T/T promedio (días)',val:a=>{const t=a.map(r=>parseFloat(r.tt_dias)).filter(n=>n>0);return t.length?resumenAvg(t):null;},axis:'días'}},
+  aduana:{label:'🛃 Aduana',info:'% con control = (naranja + rojo) sobre las que ya tienen canal',
+    heads:['🟢 VERDE','🟠 NARANJA','🔴 ROJO','% CON CONTROL','PERCEPCIÓN (S/)','TRIBUTOS (USD)'],
+    row:a=>{let V=0,N=0,R=0;a.forEach(r=>{const k=(r.canal||'').toUpperCase();if(k==='VERDE')V++;else if(k==='NARANJA')N++;else if(k==='ROJO')R++;});const t=V+N+R;
+      return[V,N,R,t?Math.round((N+R)/t*100)+'%':'—','S/ '+resumenFmtN(resumenSum(a,'percepcion'),2),resumenUSD(resumenSum(a,'tributos'))];},
+    chart:{title:'Importaciones con control (naranja + rojo)',val:a=>a.filter(r=>['NARANJA','ROJO'].includes((r.canal||'').toUpperCase())).length,axis:'N° importaciones'}},
+};
+const RESUMEN_VIEW_ORDER=['cantidad','costos','pagos','tiempos','aduana'];
+const RESUMEN_VIEW_STATE={};   // sub-pestaña elegida por cada pestaña principal
+
+function resumenAgrupar(dim,todos){
+  if(dim.mes){
+    const g={},sin=[];
+    todos.forEach(r=>{const d=parseAnyDateToObj(r.fecha_llegada)||parseAnyDateToObj(r.eta);if(!d){sin.push(r);return;}const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');(g[k]=g[k]||[]).push(r);});
+    const grupos=Object.keys(g).sort().map(k=>[RESUMEN_MESES[+k.slice(5)-1]+' '+k.slice(0,4),g[k]]);
+    if(sin.length)grupos.push(['Sin fecha de llegada',sin]);
+    return{data:todos,grupos};
+  }
+  const data=todos.filter(r=>(r[dim.campo]||'').toString().trim());
+  return{data,grupos:resumenGrupos(data,dim.campo)};
+}
+// Cálculo puro (sin DOM): devuelve {heads,rows,foot,chart,info} o null si no hay datos
+function resumenCalcDim(key,viewKey,todos){
+  const dim=RESUMEN_DIMS[key],view=RESUMEN_VIEWS[viewKey];
+  const {data,grupos}=resumenAgrupar(dim,todos);
+  if(!data.length||!grupos.length)return null;
+  const n=data.length;
+  const rows=grupos.map(([k,arr])=>[dim.icon+' '+k,...view.row(arr,n)]);
+  const foot=['TOTAL',...view.row(data,n)];
+  let cv=grupos.map(([k,arr])=>[k,view.chart.val(arr,n)]).filter(x=>x[1]!==null&&x[1]!==undefined&&!isNaN(x[1]));
+  if(!dim.mes)cv.sort((a,b)=>b[1]-a[1]);
+  const chart=cv.length?{title:dim.icon+' '+view.chart.title+' — por '+dim.short,labels:cv.map(x=>x[0]),data:cv.map(x=>+(+x[1]).toFixed(2)),horizontal:!dim.mes,axis:view.chart.axis}:null;
+  return{heads:[dim.head,...view.heads],rows,foot,chart,info:(dim.info?dim.info+' · ':'')+view.info,sheet:key+'_'+viewKey};
+}
+
+function resumenTd(c,i,foot){const o=c&&typeof c==='object';const t=o?c.t:c;
+  const st=i===0?'font-weight:800;color:#0f2d5e':'text-align:center'+(o?';font-weight:700;color:'+c.c:'')+(foot?';font-weight:800':'');
+  return`<td style="${st}">${t===''||t==null?'':t}</td>`;}
+function resumenTablaHTML(out){
+  const filas=out.rows.map(r=>`<tr>${r.map((c,i)=>resumenTd(c,i,false)).join('')}</tr>`).join('');
+  const pie=out.foot?`<tr style="border-top:2px solid #0f2d5e;background:var(--bg-card2,#f5f7fc)">${out.foot.map((c,i)=>resumenTd(c,i,true)).join('')}</tr>`:'';
+  return`<div class="rp-table-wrap"><table class="rp-table"><thead><tr>${out.heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${filas}${pie}</tbody></table></div>`;
+}
+function resumenAccionesHTML(out,key){
+  return`<div class="rp-actions">
+      <button class="btn primary" onclick="resumenAbrirGraficaGenerica('${key}')" ${out.chart?'':'disabled'}>📊 Ver gráfica</button>
+      <button class="btn green" onclick="resumenExportarExcel('${key}')">📥 Excel</button>
+      <span style="font-size:11px;color:var(--text-muted,#8a99b5)">${out.info||''}</span>
+    </div>`;
+}
+function resumenYearSelectHTML(key,anioSel,onchange){
+  return`<select id="rg-anio" data-key="${key}" onchange="${onchange}" style="height:32px;padding:0 10px;border:1px solid #bbb;border-radius:6px;font-size:12px">
+        <option value="" ${anioSel===''?'selected':''}>Todos los años</option>
+        ${getAvailableYears().map(y=>`<option value="${y}" ${y===anioSel?'selected':''}>${y}</option>`).join('')}
+      </select>`;
+}
+
+let _rdCache=null; // {anio,todos,ts} — evita recargar todos los años al cambiar de sub-pestaña
+async function resumenRenderDim(key,reload){
+  const dim=RESUMEN_DIMS[key];
+  const vk=RESUMEN_VIEW_STATE[key]||dim.def;
+  const cont=document.getElementById('resumen-sub-content');
+  const prev=document.getElementById('rg-anio');
+  const anioSel=(prev&&prev.dataset.key===key)?prev.value:activeYear;
+  cont.innerHTML=`
+    <div class="toolbar">
+      <button class="btn" onclick="resumenRenderDim('${key}',true)">🔄 Actualizar</button>
+      ${resumenYearSelectHTML(key,anioSel,`resumenRenderDim('${key}',true)`)}
+      <span style="font-size:11px;color:var(--text-muted,#8a99b5);margin-left:2px">${dim.icon} Resumen por ${dim.short}</span>
+    </div>
+    <div class="resumen-subnav2">${RESUMEN_VIEW_ORDER.map(v=>`<button class="resumen-view-btn ${v===vk?'active':''}" onclick="resumenSetView('${key}','${v}')">${RESUMEN_VIEWS[v].label}</button>`).join('')}</div>
+    <div id="rg-body" style="padding:14px 20px"><div class="empty-state"><div class="es-icon">⏳</div><p>Calculando…</p></div></div>`;
+  let todos;
+  if(!reload&&_rdCache&&_rdCache.anio===anioSel&&Date.now()-_rdCache.ts<30000)todos=_rdCache.todos;
+  else{todos=await resumenCargarRegistros(anioSel);_rdCache={anio:anioSel,todos,ts:Date.now()};}
+  const body=document.getElementById('rg-body');
+  if(!body||resumenActiveSub!==key)return;
+  const out=resumenCalcDim(key,vk,todos);
+  if(!out){body.innerHTML=`<div class="empty-state"><div class="es-icon">${dim.icon}</div><p>No hay importaciones con ${dim.head} registrado.</p></div>`;_resumenChartData._dim=null;return;}
+  _resumenChartData._dim=out;
+  body.innerHTML=resumenAccionesHTML(out,'_dim')+resumenTablaHTML(out);
+}
+function resumenSetView(key,vk){RESUMEN_VIEW_STATE[key]=vk;resumenRenderDim(key,false);}
+
+/* ---- Retrasos: lista (no usa sub-pestañas) ---- */
+const RESUMEN_CFG={
+  retrasos:{key:'retrasos',icon:'⏰',titulo:'Importaciones con retraso (ETA real vs ETA pactado)',vacio:'No hay importaciones con ETA pactado y ETA real para comparar.',
+    heads:['REF. ROMAN','PROVEEDOR','NAVIERA','ETA PACTADO','ETA REAL','DÍAS DE RETRASO'],
+    calc(todos){const ev=todos.filter(r=>parseAnyDateToObj(r.eta)&&parseAnyDateToObj(r.fecha_llegada));if(!ev.length)return null;
+      const tarde=ev.map(r=>({r,d:resumenRetraso(r)})).filter(x=>x.d>0).sort((a,b)=>b.d-a.d);
+      if(!tarde.length)return{rows:[],vacio:'🎉 Ninguna de las '+ev.length+' importaciones evaluadas llegó con retraso.'};
+      const prom=resumenAvg(tarde.map(x=>x.d));
+      const rows=tarde.map(x=>[x.r.ref_roman||'—',x.r.proveedor||'—',x.r.naviera||'—',formatDate(x.r.eta),formatDate(x.r.fecha_llegada),{t:'+'+x.d+' d',c:resumenRetColor(x.d)}]);
+      const top=tarde.slice(0,10);
+      return{rows,info:tarde.length+' de '+ev.length+' importaciones llegaron tarde ('+Math.round(tarde.length/ev.length*100)+'%) · promedio +'+prom.toFixed(1)+' d',
+        chart:{title:'⏰ Mayores retrasos (días)',labels:top.map(x=>x.r.ref_roman||'—'),data:top.map(x=>x.d),horizontal:true,axis:'días'}};}},
+};
+async function resumenRenderGenerico(cfg){
+  const cont=document.getElementById('resumen-sub-content');
+  const prev=document.getElementById('rg-anio');
+  const anioSel=(prev&&prev.dataset.key===cfg.key)?prev.value:activeYear;
+  cont.innerHTML=`
+    <div class="toolbar">
+      <button class="btn" onclick="resumenRenderGenerico(RESUMEN_CFG['${cfg.key}'])">🔄 Actualizar</button>
+      ${resumenYearSelectHTML(cfg.key,anioSel,`resumenRenderGenerico(RESUMEN_CFG['${cfg.key}'])`)}
+      <span style="font-size:11px;color:var(--text-muted,#8a99b5);margin-left:2px">${cfg.icon} ${cfg.titulo}</span>
+    </div>
+    <div id="rg-body" style="padding:14px 20px"><div class="empty-state"><div class="es-icon">⏳</div><p>Calculando…</p></div></div>`;
+  const todos=await resumenCargarRegistros(anioSel);
+  const body=document.getElementById('rg-body');
+  if(!body||resumenActiveSub!==cfg.key)return;
+  const out=cfg.calc(todos);
+  if(!out||!out.rows.length){body.innerHTML=`<div class="empty-state"><div class="es-icon">${cfg.icon}</div><p>${(out&&out.vacio)||cfg.vacio}</p></div>`;_resumenChartData[cfg.key]=null;return;}
+  out.heads=cfg.heads;out.sheet=cfg.key;_resumenChartData[cfg.key]=out;
+  body.innerHTML=resumenAccionesHTML(out,cfg.key)+resumenTablaHTML(out);
+}
+function resumenAbrirGraficaGenerica(key){
+  const ch=(_resumenChartData[key]||{}).chart;
+  if(!ch||!ch.labels.length){toast('No hay datos suficientes para graficar','danger');return;}
+  const h=!!ch.horizontal;
+  openChartModal(ch.title,{type:'bar',data:{labels:ch.labels,datasets:[{data:ch.data,backgroundColor:ch.colors||'#1a4fad',borderRadius:4}]},
+    options:{indexAxis:h?'y':'x',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{[h?'x':'y']:{beginAtZero:true,title:{display:true,text:ch.axis||''}}}}});
+}
+function resumenExportarExcel(key){
+  const out=_resumenChartData[key];
+  if(!out||!out.rows||typeof XLSX==='undefined'){toast('No hay datos para exportar','danger');return;}
+  const txt=c=>(c&&typeof c==='object')?c.t:c;
+  const aoa=[out.heads,...out.rows.map(r=>r.map(txt))];if(out.foot)aoa.push(out.foot.map(txt));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=out.heads.map((h,i)=>({wch:i===0?30:18}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,(out.sheet||'Resumen').replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31));
+  XLSX.writeFile(wb,'Resumen_'+(out.sheet||'datos')+'_'+((document.getElementById('rg-anio')||{}).value||'todos')+'.xlsx');
+}
+
 const RESUMEN_SUBS = {
-  puertos:      { render: renderResumenPuertos },
-  navieras:     { render: renderResumenNavieras },
-  acis:         { render: renderResumenAcis },
-  proveedores:  { render: renderResumenProximamente, label:'Proveedores' },
+  puertos:        { render: ()=>resumenRenderDim('puertos') },
+  navieras:       { render: ()=>resumenRenderDim('navieras') },
+  acis:           { render: ()=>resumenRenderDim('acis') },
+  proveedores:    { render: ()=>resumenRenderDim('proveedores') },
+  transportistas: { render: ()=>resumenRenderDim('transportistas') },
+  aduanas:        { render: ()=>resumenRenderDim('aduanas') },
+  mensual:        { render: ()=>resumenRenderDim('mensual') },
+  retrasos:       { render: ()=>resumenRenderGenerico(RESUMEN_CFG.retrasos) },
 };
 
 function resumenSetSub(name){
@@ -3199,4 +3604,45 @@ body.dark .doc-btn-icon{background:rgba(22,105,58,.25);color:#4ade80}
 .lb-prev{left:18px}.lb-next{right:18px}
 .lb-bar{position:absolute;bottom:16px;left:0;right:0;display:flex;gap:16px;justify-content:center;align-items:center;color:#fff;font-size:12px}
 .lb-bar a{color:#9cc4ff}
+
+.resumen-subnav2{display:flex;gap:6px;padding:10px 20px 0;flex-wrap:wrap}
+.resumen-view-btn{border:1px solid var(--border,#dde5f0);background:transparent;color:var(--text-muted,#5a6a85);font-size:11.5px;font-weight:700;padding:6px 13px;border-radius:16px;cursor:pointer;transition:all .12s;font-family:inherit}
+.resumen-view-btn:hover{background:var(--bg-card2,#f5f7fc)}
+.resumen-view-btn.active{background:#1a4fad;color:#fff;border-color:#1a4fad}
+
+/* ===== Costeo por IMPO ===== */
+.cst-bar{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px}
+.cst-tcbox label,.cst-metbox label{display:block;font-size:9.5px;font-weight:700;color:var(--text-label,#5a6a85);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.cst-tcbox input{width:170px}
+.cst-metbox select{min-width:340px;max-width:100%}
+.cst-in{height:28px;padding:0 8px;border:1px solid var(--input-border,#cdd5e5);border-radius:4px;background:var(--input-bg,#fff);color:var(--input-text,#1a1a2e);font-size:12px;font-family:inherit}
+.cst-in:focus{outline:none;border-color:#1a4fad;box-shadow:0 0 0 2px rgba(26,79,173,.12)}
+.cst-in.num{width:96px;text-align:right}
+.cst-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:var(--text-main,#0f1f3d);margin:14px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--border,#dde5f0)}
+.cst-h>span:not(.cst-hb){font-size:10.5px;font-weight:600;color:var(--text-dim,#8a99b5)}
+.cst-hb{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.cst-hb .btn{height:28px;font-size:11px}
+.cst-scroll{overflow-x:auto}
+.cst-table{width:100%;border-collapse:collapse;font-size:12px;background:var(--bg-card,#fff)}
+.cst-table thead th{background:#0f2d5e;color:#fff;font-size:10px;font-weight:700;letter-spacing:.3px;padding:7px 8px;text-align:center;white-space:nowrap}
+.cst-table td{padding:5px 6px;border-bottom:1px solid var(--border,#eef0f7);color:var(--text-main,#1a1a2e);vertical-align:middle}
+.cst-r{text-align:right;white-space:nowrap}
+.cst-r.b{font-weight:800}
+.cst-dim{color:var(--text-dim,#8a99b5)}
+.cst-empty{text-align:center;color:var(--text-dim,#8a99b5);font-size:11.5px;padding:14px!important}
+.cst-warn{color:#c62828;font-weight:700;font-size:11px}
+.cst-x{width:24px;height:24px;border:none;border-radius:50%;background:rgba(176,40,30,.12);color:#b0281e;cursor:pointer;font-size:12px}
+.cst-x:hover{background:#b0281e;color:#fff}
+.cst-mini{height:22px;padding:0 6px;border:1px dashed #a8c0f0;border-radius:4px;background:rgba(26,79,173,.08);color:#1a4fad;font-size:10px;font-weight:700;cursor:pointer}
+.cst-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:6px}
+.cst-card{background:var(--bg-card2,#f7f9fc);border:1px solid var(--border,#e8edf5);border-radius:8px;padding:9px 12px}
+.cst-card.big{background:rgba(146,64,14,.08);border-color:rgba(146,64,14,.35)}
+.cst-card-l{font-size:9.5px;font-weight:700;color:var(--text-dim,#8a99b5);letter-spacing:.4px}
+.cst-card-v{font-size:16px;font-weight:800;color:var(--text-main,#0f1f3d);margin-top:3px}
+.cst-aviso{background:#fff3e0;border:1px solid #ffd9a0;color:#8a4b00;border-radius:6px;padding:6px 10px;font-size:11.5px;margin-bottom:6px}
+.cst-nota{font-size:11.5px;color:var(--text-muted,#5a6a85);margin-top:8px;line-height:1.5}
+body.dark .cst-aviso{background:rgba(178,106,0,.2);border-color:rgba(255,183,77,.4);color:#ffb74d}
+
+.cst-in.cod{width:84px}
+.cst-foot td{background:var(--bg-card2,#f5f7fc);font-weight:800;border-top:2px solid #0f2d5e}
 </style>
