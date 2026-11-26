@@ -27,6 +27,7 @@
     <button class="nav-btn" onclick="switchTab('importar')">⬆️ Importar</button>
     <button class="nav-btn" onclick="switchTab('alertas')" id="nav-alertas">🔔 Alertas</button>
     <button class="nav-btn" onclick="switchTab('gsheets')">🟢 Google Sheets</button>
+    <button class="nav-btn" onclick="switchTab('comprobantes')" id="nav-comprobantes">🧾 Comprobantes</button>
     <button class="nav-btn" onclick="switchTab('productos')">📦 Productos</button>
     <button class="nav-btn" onclick="switchTab('calendario')">📅 Calendario</button>
     <button class="nav-btn" onclick="switchTab('anios')" style="color:#4ad996">🗂 Gestión Años</button>
@@ -45,6 +46,8 @@
     </div>
   </div>
   <div style="display:flex;gap:6px;padding:0 10px;align-items:center;border-left:1px solid rgba(255,255,255,.1)">
+    <style>.refresh-btn{background:rgba(100,170,255,.15)!important;color:#8cc4ff!important;border-color:rgba(100,170,255,.35)!important}.refresh-btn.spin .rb-ico{display:inline-block;animation:rbspin .8s linear infinite}@keyframes rbspin{to{transform:rotate(360deg)}}</style>
+    <button class="sync-btn refresh-btn" id="refresh-btn" onclick="refrescarApp(event)" title="Actualizar todos los datos (Shift+clic = recargar la página completa)"><span class="rb-ico">🔄</span> Refresh</button>
     <button class="sync-btn" id="sync-btn" onclick="collabSync()" title="Sincronizar con Google Sheets ahora">🔄 Sync</button>
     <button class="dark-toggle" id="dark-toggle-btn" onclick="toggleDarkMode()" title="Modo oscuro / claro">🌙</button>
     <button class="backup-btn" onclick="collabBackup()" title="Crear respaldo manual en Google Sheets">💾 Backup</button>
@@ -1092,6 +1095,33 @@ function doPost(e) {
 
 
 <!-- ============ TAB: PRODUCTOS ============ -->
+<div class="tab-content" id="tab-comprobantes">
+<style>
+.cmp-cards{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.cmp-card{flex:1;min-width:170px;background:var(--bg-card,#fff);border:1px solid var(--border,#dde5f0);border-radius:10px;padding:12px 16px;box-shadow:var(--shadow-sm)}
+.cmp-card .l{font-size:10.5px;font-weight:700;color:var(--text-dim,#8a99b5);text-transform:uppercase;letter-spacing:.4px}
+.cmp-card .n{font-size:24px;font-weight:800;color:var(--text-main,#1a1a2e);line-height:1.2}
+.cmp-card .s{font-size:12px;color:var(--text-muted,#5a6a85)}
+.cmp-card.pen{border-left:4px solid #e65100}.cmp-card.can{border-left:4px solid #16693a}.cmp-card.tot{border-left:4px solid #1a4fad}
+.cmp-table{width:100%;border-collapse:collapse;font-size:12px;background:var(--bg-card,#fff);color:var(--text-main,#1a1a2e)}
+.cmp-table th{background:var(--table-th-bg,#0f1f3d);color:var(--table-th-txt,#fff);text-align:left;padding:8px 10px;font-size:10.5px;letter-spacing:.3px;white-space:nowrap}
+.cmp-table td{padding:7px 10px;border-bottom:1px solid var(--table-border,#edf0f7);vertical-align:middle}
+.cmp-table tr:hover td{background:var(--table-hover,#f4f7fd)}
+.cmp-table tr.cmp-ok td{opacity:.72}
+.cmp-btn{border:1.5px solid #e65100;background:#fff3e0;color:#e65100;border-radius:14px;padding:3px 11px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.cmp-btn.ok{border-color:#16693a;background:#e8f5e9;color:#16693a}
+.cmp-impo{font-weight:700;color:#1a4fad;cursor:pointer;text-decoration:underline}
+</style>
+  <div class="prod-toolbar">
+    <input type="text" id="cmp-search" placeholder="🔍 Buscar comprobante, IMPO, proveedor o concepto..." oninput="compRender()" style="flex:1;min-width:200px;height:34px;border:1.5px solid var(--input-border,#ccd3e0);border-radius:7px;padding:0 12px;font-size:12.5px;background:var(--input-bg,#fff);color:var(--input-text,#1a1a2e)">
+    <select id="cmp-estado" onchange="compRender()" style="height:34px;border:1.5px solid var(--input-border,#ccd3e0);border-radius:7px;padding:0 8px;font-size:12.5px;background:var(--input-bg,#fff);color:var(--input-text,#1a1a2e)">
+      <option value="">Todos los estados</option><option value="P" selected>⏳ Pendientes</option><option value="C">✅ Cancelados</option>
+    </select>
+    <span class="rec-count" id="cmp-count"></span>
+  </div>
+  <div class="cmp-cards" id="cmp-cards"></div>
+  <div style="overflow-x:auto" id="cmp-list"></div>
+</div>
 <div class="tab-content" id="tab-productos">
   <div class="prod-toolbar">
     <button class="btn primary" onclick="prodOpenModal()">➕ Nuevo Producto</button>
@@ -1247,10 +1277,53 @@ const DOC_CAMPOS = [
   {id:'merc_sistema',     label:'MERCADERÍA INGRESADA AL SISTEMA',  enImagen:false},
 ];
 
-function docLoad(){
-  try{ return JSON.parse(localStorage.getItem(DOC_KEY))||{}; }catch(e){ return {}; }
+const DOC_MIG_KEY = 'roman_documentos_migrado_v1';
+let _docCache = null;
+function docKey(ref){ return String(ref).replace(/[.#$\/\[\]]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()); }
+function docLocalLoad(){ try{ return JSON.parse(localStorage.getItem(DOC_KEY))||{}; }catch(e){ return {}; } }
+function docLoad(){ if(_docCache===null) _docCache = docLocalLoad(); return _docCache; }
+function docSaveAll(d){ _docCache = d; try{ localStorage.setItem(DOC_KEY, JSON.stringify(d)); }catch(e){} }
+function docFbError(err){ console.warn('FB documentos:', err); toast('⚠️ No se pudo guardar el control de documentos en la nube. Revisa tu conexión y usa Refresh.','danger'); }
+// Guarda solo el documento que cambió (así dos personas editando documentos distintos de la misma IMPO no se pisan)
+function docFbWrite(ref, campoId){
+  try{
+    const val = ((docLoad()[ref]||{}).docs||{})[campoId] || null;
+    fbDB.ref('documentos/'+docKey(ref)).update({ ref, ['docs/'+campoId]: val }).catch(docFbError);
+  }catch(e){ docFbError(e); }
 }
-function docSaveAll(d){ localStorage.setItem(DOC_KEY, JSON.stringify(d)); }
+function docApplyRemote(remote){
+  const all = {};
+  Object.values(remote||{}).forEach(x => { if(x && x.ref && x.docs) all[x.ref] = { docs:x.docs }; });
+  docSaveAll(all);
+}
+let _docListener = false;
+function docInit(){
+  if(_docListener || typeof fbDB==='undefined' || !fbDB) return;
+  _docListener = true;
+  try{
+    fbDB.ref('documentos').on('value', snap => {
+      const remote = snap.val() || {};
+      // Migración única: lo que estaba guardado solo en este navegador pasa a la nube (lo que ya esté en la nube manda)
+      if(!localStorage.getItem(DOC_MIG_KEY)){
+        const local = docLocalLoad();
+        Object.keys(local).forEach(ref => {
+          const ldocs = (local[ref]||{}).docs || {};
+          const k = docKey(ref);
+          const rdocs = ((remote[k]||{}).docs) || {};
+          const faltan = Object.keys(ldocs).filter(c => !rdocs[c]);
+          if(!faltan.length) return;
+          const upd = { ref };
+          faltan.forEach(c => { upd['docs/'+c] = ldocs[c]; });
+          remote[k] = { ref, docs:{ ...rdocs, ...Object.fromEntries(faltan.map(c => [c, ldocs[c]])) } };
+          fbDB.ref('documentos/'+k).update(upd).catch(docFbError);
+        });
+        try{ localStorage.setItem(DOC_MIG_KEY, '1'); }catch(e){}
+      }
+      docApplyRemote(remote);
+      try{ docRefreshFormWidget(); }catch(e){}
+    }, err => console.warn('FB documentos (lectura):', err));
+  }catch(e){ _docListener = false; console.warn('Documentos:', e); }
+}
 
 // Lee el estado de un ítem soportando el formato legado {ok:true}
 function docEstadoDe(item){
@@ -1278,6 +1351,7 @@ function docCycle(ref, campoId, containerId){
     delete all[ref].docs[campoId];
   }
   docSaveAll(all);
+  docFbWrite(ref, campoId);
   docRefreshWidget(containerId, ref);
 }
 
@@ -1613,7 +1687,7 @@ function notasImgRefreshForRef(ref){
 const SECTIONS=[{name:"Identificación",color:"#1F3864",fields:[{id:"ref_roman",label:"REF.ROMAN",type:"text"},{id:"pi",label:"PI",type:"text"},{id:"ref_proveedor",label:"REF PROVEEDOR",type:"text"},{id:"agente_aduanas",label:"AGENTE DE ADUANAS",type:"datalist",listId:"dl-agente_aduanas"},{id:"orden_servicio",label:"ORDEN DE SERVICIO",type:"text"},{id:"ref_aci",label:"REF ACI (AGENTE DE CARGA)",type:"text"},{id:"cntr_anio",label:"N° CNTR DEL AÑO",type:"text",formula:true},]},{name:"Proveedor / Mercadería",color:"#2E75B6",fields:[{id:"encargado_china",label:"PROVEEDOR-ENCARGADO",type:"text"},{id:"proveedor",label:"PROVEEDOR",type:"datalist",listId:"dl-proveedores"},{id:"mercaderia",label:"MERCADERÍA (una por línea)",type:"textarea"},{id:"fecha_pedido",label:"FECHA DE PEDIDO",type:"date"},{id:"t_produccion",label:"T. EST. PRODUCCIÓN (días)",type:"number",postRender:()=>{const fp=document.getElementById('f_fecha_pedido');const tp=document.getElementById('f_t_produccion');const upd=()=>{let el=document.getElementById('rtl-display');if(!el){el=document.createElement('div');el.id='rtl-display';el.style='font-size:11px;margin-top:4px;padding:4px 8px;border-radius:4px;font-weight:700';tp.parentNode.appendChild(el);}const fpv=fp?fp.value:'';const tpv=tp?tp.value:'';const dt=calcRTL(fpv,tpv);if(!dt){el.style.display='none';return;}const diff=Math.floor((dt-new Date().setHours(0,0,0,0))/(864e5));const str=formatRTL(dt);el.style.display='';if(diff<0){el.style.background='#ffebee';el.style.color='#c62828';el.textContent='🚦 RTL: '+str+' (vencido hace '+ Math.abs(diff)+' días)';}else if(diff<=7){el.style.background='#fff3e0';el.style.color='#e65100';el.textContent='🚦 RTL: '+str+' (en '+diff+' días ⚠️)';}else{el.style.background='#e8f5e9';el.style.color='#2e7d32';el.textContent='🚦 RTL: '+str+' (en '+diff+' días)';}};if(fp)fp.addEventListener('input',upd);if(tp)tp.addEventListener('input',upd);upd();}},{id:"aci",label:"ACI (INTERMEDIARIO)",type:"text"},{id:"contacto_aci",label:"CONTACTO ACI",type:"text"},]},{name:"Logística / Flete",color:"#375623",fields:[{id:"fecha_cot_flete",label:"FECHA COTIZACIÓN FLETE",type:"date"},{id:"puerto_origen",label:"PUERTO DE ORIGEN",type:"select",opts:["","SHANGHAI","NINGBO","GUANGZHOU","SHENZHEN","TIANJIN","QINGDAO","XIAMEN","DALIAN","HONG KONG","BUSAN","SINGAPORE","OTRO"]},{id:"naviera",label:"NAVIERA",type:"datalist",listId:"dl-naviera"},{id:"servicio_naviera",label:"SERVICIO",type:"text"},{id:"nombre_nave",label:"NOMBRE DE LA NAVE",type:"text"},{id:"cut_off",label:"CUT OFF",type:"date"},{id:"etd_pactado",label:"ETD PACTADO",type:"date"},{id:"etd_real",label:"ETD REAL",type:"date"},{id:"tt_dias",label:"T/T (días)",type:"number",formula:true,fn:()=>{const e=v("etd_real"),l=v("fecha_llegada");if(e&&l&&e!=='-'&&l!=='-'){const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};return Math.round((new Date(toISO(l))-new Date(toISO(e)))/86400000);}return"";}},{id:"tipo_tt",label:"TIPO T/T",type:"select",opts:["","DIRECTO","TRANSBORDO","LCL","FCL","OTRO"]},{id:"eta",label:"ETA PACTADO",type:"date"},{id:"fecha_llegada",label:"ETA REAL",type:"date",hora:"hora_eta_real"},{id:"sobretiempo",label:"DÍAS DE RETRASO",type:"number",formula:true,fn:()=>{const eta=v("eta"),ll=v("fecha_llegada");if(eta&&ll&&eta!=='-'&&ll!=='-'){const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};const diff=Math.round((new Date(toISO(ll))-new Date(toISO(eta)))/86400000);return diff>0?diff:"";}return"";}},{id:"pto",label:"PTO",type:"text"},{id:"sobreestadia",label:"SOBREESTADÍA CTNR",type:"text"},{id:"fecha_dev_ctnr",label:"FECHA DEV. CONTENEDOR",type:"date"},{id:"fecha_max_dev_ctnr",label:"FECHA MÁX. DEVOLUCIÓN CNTR (desde descarga)",type:"text",formula:true,fn:()=>{const dsc=v("fecha_termino_descarga"),eta0=v("fecha_llegada"),sob=v("sobreestadia");const eta=(dsc&&dsc!=='-')?dsc:eta0;if(!eta||eta==='-')return"";const toISO=d=>{const m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:d;};const base=new Date(toISO(eta));if(isNaN(base))return"";const days=parseInt(sob)||0;base.setDate(base.getDate()+days-1);return String(base.getDate()).padStart(2,'0')+'/'+String(base.getMonth()+1).padStart(2,'0')+'/'+base.getFullYear();}},{id:"almacen_dev_ctnr",label:"ALMACÉN DEV. CONTENEDOR VACÍO",type:"datalist",listId:"dl-almacen_dev_ctnr"},{id:"cobertura",label:"COBERTURA (ALL IN)",type:"select",opts:["","ALL IN","FLETE PREPAGADO","FLETE PAGADO DESTINO","C&F","FOB","EXW","OTRO"]},{id:"flete",label:"FLETE USD",type:"number"},{id:"contacto_aci_origen",label:"CONTACTO ACI ORIGEN",type:"text"},{id:"empresa_aci",label:"EMPRESA ACI",type:"text"},{id:"telf_aci",label:"TELF. ACI",type:"text"},{id:"email_aci",label:"EMAIL ACI",type:"email"},]},{name:"Documentos / Carga",color:"#C55A11",fields:[{id:"n_factura",label:"N° FACTURA",type:"text"},{id:"fecha_factura",label:"FECHA DE FACTURA",type:"date"},{id:"invoice_fob",label:"INVOICE (FOB) USD",type:"number"},{id:"seguro",label:"SEGURO USD",type:"number"},{id:"n_seguro",label:"N° PÓLIZA DE SEGURO",type:"text"},{id:"valor_cif",label:"VALOR CIF USD",type:"number",formula:true,fn:()=>{const f=pf("invoice_fob"),fl=pf("flete"),s=pf("seguro");if(f)return(f+fl+s).toFixed(2);return"";}},{id:"booking",label:"BOOKING",type:"text"},{id:"n_ctnr",label:"N° CTNR",type:"text"},{id:"n_precinto",label:"N° PRECINTO",type:"text"},{id:"bl_master",label:"BL MASTER",type:"text"},{id:"bl_house",label:"BL HOUSE",type:"text"},{id:"tipo_ctnr",label:"TIPO CTNR",type:"select",opts:["","20'ST","40'ST","40'HC","40'HQ","LCL","OTRO"]},{id:"peso_total",label:"PESO TOTAL (kg)",type:"number"},{id:"bultos",label:"BULTOS",type:"number"},{id:"volumen",label:"VOLUMEN (CBM)",type:"number"},{id:"direccionamiento",label:"DIRECCIONAMIENTO",type:"datalist",listId:"dl-direccionamiento"},]},{name:"Aduana – Numeración",color:"#4B2066",fields:[{id:"dam",label:"DAM",type:"text"},{id:"n_manifiesto",label:"N° MANIFIESTO",type:"text"},{id:"fecha_numeracion",label:"FECHA DE NUMERACIÓN",type:"date"},{id:"fecha_termino_descarga",label:"FECHA Y HORA TÉRMINO DE DESCARGA",type:"date",hora:"hora_termino_descarga"},{id:"canal",label:"CANAL",type:"select",opts:["","ROJO","NARANJA","VERDE"]},{id:"cert_origen",label:"CERTIFICADO DE ORIGEN",type:"select",opts:["","CON CERTIFICADO DE ORIGEN","SIN CERTIFICADO DE ORIGEN"]},{id:"monto_garantizar",label:"MONTO A GARANTIZAR (USD)",type:"number"},{id:"forma_garantia",label:"FORMA DE GARANTÍA",type:"select",opts:["","-","GARANTÍA GLOBAL","CARTA FIANZA"]},{id:"n_garantia",label:"N° GARANTÍA",type:"datalist",listId:"dl-n_garantia"},{id:"percepcion",label:"PERCEPCIÓN (S/)",type:"number"},{id:"max_pago_garantia",label:"MAX FECHA PAGO PERCEPCIÓN",type:"date"},{id:"fecha_pago_garantia",label:"FECHA PAGO PERCEPCIÓN",type:"date"},{id:"banco_garantia",label:"BANCO PERCEPCIÓN",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"tributos",label:"TRIBUTOS NO IMPUGNADOS (USD)",type:"number"},{id:"max_pago_tributos",label:"MAX FECHA PAGO TRIBUTOS",type:"date"},{id:"fecha_pago_tributos",label:"FECHA PAGO TRIBUTOS",type:"date"},]},{name:"Transporte / Aforo",color:"#1F6650",fields:[{id:"transportista",label:"TRANSPORTISTA",type:"text"},{id:"almacen_destino",label:"ALMACÉN DE DESPACHO",type:"select",opts:["","-","ALMACEN KM 07","ALMACEN RAIMONDI","ALMACEN CENTENARIO","OTRO"]},{id:"fecha_despacho_lima",label:"FECHA DESPACHO LIMA",type:"date",hora:"hora_despacho_lima"},{id:"llegada_pucallpa",label:"LLEGADA A PUCALLPA",type:"date",hora:"hora_llegada_pucallpa"},{id:"fecha_envio_aforo",label:"FECHA ENVÍO AFORO",type:"date"},{id:"aforo",label:"AFORO (PUCALLPA)",type:"text"},{id:"agente_local",label:"ESPECIALISTA PUCALLPA",type:"text"},{id:"fecha_desafectacion",label:"FECHA DESAFECTACIÓN",type:"date"},]},{name:"Pagos al Proveedor",color:"#7B3F00",fields:[{id:"anticipo1",label:"ANTICIPO 1 USD",type:"number"},{id:"fecha_ant1",label:"FECHA PAGO ANT1",type:"date"},{id:"banco_ant1",label:"BANCO ANT1",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_ant1",label:"NUM OP ANT1",type:"text"},{id:"swift_ant1",label:"SWIFT ANT1",type:"text"},{id:"comision_ant1",label:"COMISIÓN ANT1",type:"number"},{id:"saldo_favor",label:"SALDO A FAVOR",type:"number"},{id:"anticipo2",label:"ANTICIPO 2 USD",type:"number"},{id:"fecha_ant2",label:"FECHA PAGO ANT2",type:"date"},{id:"banco_ant2",label:"BANCO ANT2",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_ant2",label:"NUM OP ANT2",type:"text"},{id:"swift_ant2",label:"SWIFT ANT2",type:"text"},{id:"comision_ant2",label:"COMISIÓN ANT2",type:"number"},{id:"cancelacion",label:"CANCELACIÓN USD",type:"number"},{id:"fecha_cancel",label:"FECHA PAGO CANCELACIÓN",type:"date"},{id:"banco_cancel",label:"BANCO CANCELACIÓN",type:"select",opts:["","-","BCP","INTERBANK","SCOTIABANK","BBVA","BANBIF","PICHINCHA","MIBANCO","OTRO"]},{id:"op_cancel",label:"NUM OP CANCELACIÓN",type:"text"},{id:"swift_cancel",label:"SWIFT CANCELACIÓN",type:"text"},{id:"comision_cancel",label:"COMISIÓN CANCELACIÓN",type:"number"},{id:"total_comision",label:"TOTAL COMISIÓN",type:"number",formula:true,fn:()=>{const s=pf("comision_ant1")+pf("comision_ant2")+pf("comision_cancel");return s?(s).toFixed(2):"";}},{id:"total_enviado",label:"TOTAL ENVIADO AL PROVEEDOR",type:"number",formula:true,fn:()=>{const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion");const com=pf("comision_ant1")+pf("comision_ant2")+pf("comision_cancel");return(base+com)>0?(base+com).toFixed(2):"";}},{id:"total_sin_comision",label:"TOTAL SIN COMISIÓN",type:"number",formula:true,fn:()=>{const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");return base?base.toFixed(2):"";}},{id:"saldo_pendiente",label:"SALDO PENDIENTE POR PAGAR",type:"number",formula:true,fn:()=>{const fob=pf("invoice_fob");if(!fob)return"";const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");const rem=fob-base;return(rem>0.005?rem:0).toFixed(2);}},{id:"estatus_pago",label:"ESTATUS DE PAGO",type:"text",formula:true,fn:()=>{const fob=pf("invoice_fob");if(!fob)return"";const base=pf("anticipo1")+pf("anticipo2")+pf("cancelacion")+pf("saldo_favor");return(base+0.005>=fob)?"✅ CANCELADO":"⏳ PENDIENTE";}},]},{name:"Notas / Observaciones",color:"#374151",fields:[{id:"notas",label:"NOTAS / OBSERVACIONES",type:"textarea"},]}];let records=[];let editIdx=null;let allIds=[];let chartInstances={};let _fbListener=null;let _fbListenerYear=null;let _lastSaveTs=0;function fbStartListener(yr){if(_fbListener&&_fbListenerYear){try{fbRef(_fbListenerYear).off('value',_fbListener);}catch(e){}
 _fbListener=null;_fbListenerYear=null;}
 const handler=snap=>{if(_fbListenerYear!==yr)return;const data=snap.val();let incoming=[];if(data){incoming=Array.isArray(data)?data:Object.values(data);}
-incoming=dedupeRecordsArray(incoming.filter(Boolean));if(Date.now()-_lastSaveTs<800)return;if(JSON.stringify(incoming)===JSON.stringify(records))return;_fbCache[yr]=incoming;records=incoming;updateStatus();updateAnioPickers();poblarFiltrosRapidos();setTimeout(refreshAllDatalists,50);renderTabla();fbShowSyncBanner();};_fbListener=handler;_fbListenerYear=yr;fbRef(yr).on('value',handler);}
+incoming=dedupeRecordsArray(incoming.filter(Boolean));if(Date.now()-_lastSaveTs<800)return;if(JSON.stringify(incoming)===JSON.stringify(records))return;aplicarRegistros(yr,incoming);updateStatus();updateAnioPickers();poblarFiltrosRapidos();setTimeout(refreshAllDatalists,50);renderTabla();fbShowSyncBanner();};_fbListener=handler;_fbListenerYear=yr;fbRef(yr).on('value',handler);}
 let _syncBannerTimer=null;function fbShowSyncBanner(){let banner=document.getElementById('fb-sync-banner');if(!banner){banner=document.createElement('div');banner.id='fb-sync-banner';banner.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1a4fad;color:#fff;padding:8px 18px;border-radius:20px;font-size:12px;font-weight:600;z-index:9999;box-shadow:0 3px 12px rgba(0,0,0,.2);animation:fadeIn .3s';document.body.appendChild(banner);}
 banner.textContent='🔄 Datos actualizados en tiempo real';banner.style.display='block';clearTimeout(_syncBannerTimer);_syncBannerTimer=setTimeout(()=>{if(banner)banner.style.display='none';},2500);}
 async function loadDB(){fbShowLoading(true);try{await fbMigrateLocalData();await getAvailableYearsAsync();const savedYear=localStorage.getItem(ACTIVE_YEAR_KEY);const years=getAvailableYears();activeYear=(savedYear&&years.includes(savedYear))?savedYear:years[0];if(!_availableYears.includes(activeYear))_availableYears.unshift(activeYear);const recs=await loadRecordsForYearAsync(activeYear);_fbCache[activeYear]=recs;records=recs;fbStartListener(activeYear);actualizarSelectorAno(activeYear);updateStatus();updateAnioPickers();poblarFiltrosRapidos();fbUpdateDot('online');}catch(e){console.error('Firebase loadDB error:',e);fbUpdateDot('offline');toast('⚠️ Error al conectar con Firebase. Revisa tu conexión.','danger');}finally{fbShowLoading(false);}}
@@ -2170,8 +2244,8 @@ function mostrarDetalle(idx){const r=records[idx];document.getElementById('modal
   `;document.getElementById('modal-overlay').classList.add('show');}
 function closeModal(e){if(e.target.id==='modal-overlay')document.getElementById('modal-overlay').classList.remove('show');}
 function renderTabla(){const wrap=document.getElementById('tabla-wrap');if(records.length===0){wrap.innerHTML='<div class="empty-state"><div class="es-icon">📋</div><p>Aún no hay registros</p></div>';return;}
-const cols=[{id:'ref_roman',label:'REF ROMAN'},{id:'cod_producto',label:'COD'},{id:'mercaderia',label:'MERCADERÍA'},{id:'proveedor',label:'PROVEEDOR'},{id:'fecha_pedido',label:'PEDIDO'},{id:'fecha_llegada',label:'LLEGADA'},{id:'canal',label:'CANAL'},{id:'dam',label:'DAM'},{id:'valor_cif',label:'CIF USD'},{id:'total_enviado',label:'TOTAL ENVIADO'},{id:'naviera',label:'NAVIERA'},{id:'transportista',label:'TRANSPORTISTA'},{id:'estatus_pago',label:'ESTATUS'},];
-const order=records.map((r,i)=>i).sort((a,b)=>(parseFloat(records[a].cntr_anio)||999999)-(parseFloat(records[b].cntr_anio)||999999));
+const cols=[{id:'ref_roman',label:'REF ROMAN'},{id:'naviera',label:'NAVIERA'},{id:'n_ctnr',label:'N° CONTENEDOR'},{id:'mercaderia',label:'MERCADERÍA'},{id:'proveedor',label:'PROVEEDOR'},{id:'fecha_llegada',label:'LLEGADA'},{id:'canal',label:'CANAL'},{id:'dam',label:'DAM'},{id:'valor_cif',label:'CIF USD'},{id:'total_enviado',label:'TOTAL ENVIADO'},{id:'transportista',label:'TRANSPORTISTA'},{id:'estatus_pago',label:'ESTATUS'},];
+const order=records.map((r,i)=>i).sort((a,b)=>(parseFloat(records[b].cntr_anio)||999999)-(parseFloat(records[a].cntr_anio)||999999));
 wrap.innerHTML=`<table class="data-table">
     <thead><tr><th style="text-align:center;width:52px">N°</th>${cols.map(c=>`<th>${c.label}</th>`).join('')}<th>ACCIONES</th></tr></thead>
     <tbody>
@@ -2682,6 +2756,18 @@ async function renderResumenAcis(){
   _resumenChartData.acis = stats;
 }
 
+const IG_ROWS=50;let igSelectedCell=null;let igCurrentGroup='basicas';let igVisibleCols=[];
+function igGetVisibleCols(group){
+  const withHora=f=>f.hora?[f.id,f.hora]:[f.id];
+  const colsOf=names=>SECTIONS.filter(sec=>names.includes(sec.name)).flatMap(sec=>sec.fields.filter(f=>!f.formula).flatMap(withHora));
+  let cols;
+  if(group==='todas')cols=colsOf(SECTIONS.map(sec=>sec.name));
+  else if(group==='logistica')cols=colsOf(['Logística / Flete','Documentos / Carga']);
+  else if(group==='aduana')cols=colsOf(['Aduana – Numeración','Transporte / Aforo']);
+  else if(group==='pagos')cols=colsOf(['Pagos al Proveedor']);
+  else cols=['pi','ref_proveedor','agente_aduanas','proveedor','mercaderia','fecha_pedido','puerto_origen','naviera','etd_real','eta','fecha_llegada','n_ctnr','bl_master','invoice_fob','flete','seguro'];
+  return['ref_roman',...cols.filter(id=>id!=='ref_roman')];
+}
 function igFieldMeta(id){for(const sec of SECTIONS){const f=sec.fields.find(x=>x.id===id);if(f)return{...f,secName:sec.name,secColor:sec.color};}
 return{id,label:id,type:'text',secName:'',secColor:'#999'};}
 function igBuildTable(){igVisibleCols=igGetVisibleCols(igCurrentGroup);const table=document.getElementById('ig-table');let thead='<thead><tr><th class="th-row">#</th>';igVisibleCols.forEach(id=>{const m=igFieldMeta(id);const isRef=id==='ref_roman';thead+=`<th style="background:${isRef?'#16693a':m.secColor};min-width:${m.type==='textarea'?200:130}px" title="${m.label} — ${m.secName}">
@@ -2758,10 +2844,167 @@ function igDescargarXLSX(){
   XLSX.writeFile(wb,'ROMAN_Importaciones_'+activeYear+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
   toast('✅ Excel con '+records.length+' registros — 3 hojas','info');
 }
-function igConfirmarImport(){if(!window._impClassified)return;const toProcess=window._impClassified.filter(r=>r._tipo!=='sinref');const sinRef=window._impClassified.filter(r=>r._tipo==='sinref').length;if(toProcess.length===0){toast('No hay registros válidos para importar','danger');return;}
-if(!confirm(`¿Confirmar importación?\n\n✅ ${toProcess.filter(r=>r._tipo==='nuevo').length} registros NUEVOS\n🔄 ${toProcess.filter(r=>r._tipo==='actualizar').length} registros a ACTUALIZAR\n❌ ${sinRef} omitidos (sin REF ROMAN)\n\nTotal: ${toProcess.length} registros serán guardados en el año activo (${activeYear}).`))return;let imported=0,updated=0;toProcess.forEach(row=>{const rec={};Object.entries(row).forEach(([k,v])=>{if(k.startsWith('_'))return;rec[k]=igCleanValue(k,v);});rec._saved_at=new Date().toISOString();recalcRecord(rec);const dup=records.findIndex(r=>r.ref_roman===rec.ref_roman);if(dup>=0){records[dup]={...records[dup],...rec};updated++;}
-else{rec._created_at=rec._saved_at;records.push(rec);imported++;}});saveDB();renderAlertas();toast(`✅ Importación completa: ${imported} nuevos · ${updated} actualizados · ${sinRef} omitidos`,'info');impParsedRows=[];window._impClassified=null;document.getElementById('imp-file-input').value='';document.getElementById('imp-file-name').style.display='none';const errDiv=document.getElementById('imp-upload-error');if(errDiv)errDiv.style.display='none';const btn=document.getElementById('imp-btn-step3');if(btn){btn.disabled=true;btn.style.opacity='.5';btn.style.cursor='not-allowed';}
-igGoStep(1);switchTab('tabla');}
+/* ===== Importador estilo BUSCARX: se busca cada fila por REF ROMAN y solo se actualizan las columnas que traiga el archivo ===== */
+let _impRaw=null;
+const IMP_ALIAS_REF=new Set(['ref','ref_roman','impo','referencia','n_impo','nro_impo','n_ref','ref_importacion','codigo_impo']);
+function impNorm(x){return String(x==null?'':x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');}
+function impRefKey(x){return String(x==null?'':x).trim().toUpperCase().replace(/\s+/g,' ');}
+function impFieldGroups(){return SECTIONS.map(sec=>({name:sec.name,fields:sec.fields.filter(f=>!f.formula)})).filter(g=>g.fields.length);}
+function impAutoMap(header){
+  const byKey={};
+  SECTIONS.forEach(sec=>sec.fields.filter(f=>!f.formula).forEach(f=>{byKey[impNorm(f.id)]=f.id;const k=impNorm(f.label);if(!byKey[k])byKey[k]=f.id;}));
+  const used=new Set();
+  return header.map(h=>{const k=impNorm(h);let id=IMP_ALIAS_REF.has(k)?'ref_roman':(byKey[k]||'');if(id&&used.has(id))id='';if(id)used.add(id);return id;});
+}
+function impHolder(ref){
+  const h=lockGetHolder(ref);if(h)return h.nombre||'otro usuario';
+  if(editIdx!==null&&records[editIdx]&&records[editIdx].ref_roman===ref)return'tú (lo tienes abierto en el formulario)';
+  return null;
+}
+function igInitImportWizard(){
+  const tags=document.getElementById('imp-col-tags');
+  if(tags&&!tags.dataset.ok){tags.dataset.ok='1';tags.innerHTML=impFieldGroups().flatMap(g=>g.fields).map(f=>`<span style="background:#eef3ff;border:1px solid #cfdcf7;color:#1a4fad;border-radius:12px;padding:2px 9px;font-size:10.5px;font-weight:600">${cstEsc(f.label||f.id)}</span>`).join('');}
+  const p1=document.getElementById('imp-panel-1');
+  if(p1&&!document.getElementById('imp-tip')){
+    const box=p1.querySelector('[style*="text-align:center;margin-top:24px"]');
+    if(box){const t=document.createElement('div');t.id='imp-tip';t.style.cssText='margin-top:18px;background:#eef3ff;border:1px solid #cfdcf7;border-radius:8px;padding:12px 16px;font-size:12.5px;color:#1a3a7a';t.innerHTML='💡 <b>No necesitas la plantilla completa.</b> Puedes subir un archivo con solo la columna <b>REF ROMAN</b> y la columna que quieras actualizar (por ejemplo, la fecha de descarga). Cada fila se busca por su REF, como un BUSCARX, y solo se cambia esa columna; lo demás del registro no se toca.';box.parentNode.insertBefore(t,box);}
+  }
+}
+function igDragOver(e){e.preventDefault();document.getElementById('imp-dropzone').classList.add('drag');}
+function igDragLeave(e){e.preventDefault();document.getElementById('imp-dropzone').classList.remove('drag');}
+function igDrop(e){e.preventDefault();igDragLeave(e);const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)igReadImportFile(f);}
+function igHandleFileSelect(e){const f=e.target.files&&e.target.files[0];if(f)igReadImportFile(f);}
+function impSetUploadError(msg){
+  const err=document.getElementById('imp-upload-error');
+  if(err){err.textContent=msg?('⚠️ '+msg):'';err.style.display=msg?'block':'none';}
+  const nm=document.getElementById('imp-file-name');if(msg&&nm)nm.style.display='none';
+  const btn=document.getElementById('imp-btn-step3');
+  if(btn){const ok=!msg&&!!_impRaw;btn.disabled=!ok;btn.style.opacity=ok?'1':'.5';btn.style.cursor=ok?'pointer':'not-allowed';}
+}
+function igReadImportFile(f){
+  if(!/\.(csv|xlsx|xls)$/i.test(f.name)){_impRaw=null;impSetUploadError('Formato no válido. Usa un archivo .csv, .xlsx o .xls');return;}
+  const isCsv=/\.csv$/i.test(f.name);const rd=new FileReader();
+  rd.onload=ev=>igParseFileData(f.name,ev.target.result,isCsv);
+  rd.onerror=()=>{_impRaw=null;impSetUploadError('No se pudo leer el archivo.');};
+  if(isCsv)rd.readAsText(f);else rd.readAsArrayBuffer(f);
+}
+function igParseFileData(name,data,isText){
+  try{
+    if(typeof XLSX==='undefined')throw new Error('La librería de Excel no cargó. Revisa tu conexión y usa el botón Refresh (Shift+clic para recargar la página).');
+    const wb=isText?XLSX.read(data,{type:'string'}):XLSX.read(data,{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    let rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',dateNF:'dd/mm/yyyy',blankrows:false});
+    rows=rows.map(r=>r.map(c=>String(c==null?'':c).trim()));
+    if(rows.length&&/^sep=/i.test(rows[0][0]||'')&&rows[0].filter(c=>c!=='').length<=1)rows.shift();
+    rows=rows.filter(r=>r.some(c=>c!==''));
+    if(rows.length<2)throw new Error('El archivo necesita encabezados en la primera fila y datos debajo.');
+    const header=rows[0];
+    _impRaw={name,header,rows:rows.slice(1),map:impAutoMap(header)};
+    impPreviewFilter='todos';
+    const nm=document.getElementById('imp-file-name');
+    if(nm){nm.textContent='✅ '+name+' — '+_impRaw.rows.length+' fila'+(_impRaw.rows.length!==1?'s':'')+' · '+header.length+' columna'+(header.length!==1?'s':'');nm.style.display='block';}
+    impSetUploadError('');
+  }catch(e){_impRaw=null;impSetUploadError(e.message||'No se pudo leer el archivo.');}
+}
+function impBuild(){
+  const raw=_impRaw;if(!raw)return[];
+  const refCol=raw.map.indexOf('ref_roman');
+  const idx=new Map();records.forEach((r,i)=>{const k=impRefKey(r.ref_roman);if(k&&!idx.has(k))idx.set(k,i);});
+  const out=[];
+  raw.rows.forEach((row,ri)=>{
+    const refRaw=refCol>=0?String(row[refCol]||'').trim():'';
+    if(refCol>=0&&impNorm(refRaw)==='ref_roman')return;
+    const fields={};
+    raw.map.forEach((id,ci)=>{if(!id||id==='ref_roman')return;const v=String(row[ci]||'').trim();if(v!=='')fields[id]=igCleanValue(id,v);});
+    const o={_ref:refRaw,_raw:row,fields};
+    const key=impRefKey(refRaw);
+    if(!key)o._tipo='sinref';
+    else{const i=idx.get(key);if(i===undefined)o._tipo='nuevo';else{o._tipo='actualizar';o._idx=i;o._holder=impHolder(records[i].ref_roman);}}
+    out.push(o);
+  });
+  return out;
+}
+function impSetMap(ci,val){
+  if(!_impRaw)return;
+  if(val)_impRaw.map=_impRaw.map.map((m,i)=>i!==ci&&m===val?'':m);
+  _impRaw.map[ci]=val;igRenderPreview();
+}
+function igFilterPreview(tipo){
+  impPreviewFilter=tipo;
+  ['todos','nuevo','actualizar','sinref'].forEach(t=>{const b=document.getElementById('pvfbtn-'+t);if(b)b.classList.toggle('active',t===tipo);});
+  igRenderPreview();
+}
+function igRenderPreview(){
+  const head=document.getElementById('imp-preview-head'),body=document.getElementById('imp-preview-body');
+  if(!head||!body)return;
+  if(!_impRaw){head.innerHTML='';body.innerHTML='<tr><td style="padding:30px;text-align:center;color:#888">Primero sube un archivo en el Paso 2.</td></tr>';window._impClassified=null;return;}
+  const confirmBtn=document.getElementById('imp-btn-confirmar');
+  if(confirmBtn&&!document.getElementById('imp-chk-crear')){
+    const lab=document.createElement('label');lab.style.cssText='font-size:11.5px;color:#555;display:flex;align-items:center;gap:5px;cursor:pointer';
+    lab.innerHTML='<input type="checkbox" id="imp-chk-crear" onchange="igRenderPreview()"> Crear IMPO nuevas si la REF no existe';
+    confirmBtn.parentNode.insertBefore(lab,confirmBtn);
+  }
+  const chipSin=document.getElementById('imp-chip-sinref');
+  if(chipSin&&!document.getElementById('imp-chip-bloq')){const c=document.createElement('div');c.className='imp-summary-chip red';c.id='imp-chip-bloq';chipSin.parentNode.insertBefore(c,chipSin.nextSibling);}
+  const crear=!!(document.getElementById('imp-chk-crear')||{}).checked;
+  const raw=_impRaw,cls=impBuild();window._impClassified=cls;
+  const refCol=raw.map.indexOf('ref_roman');
+  const nNuevo=cls.filter(r=>r._tipo==='nuevo').length,nAct=cls.filter(r=>r._tipo==='actualizar').length,nSin=cls.filter(r=>r._tipo==='sinref').length,nBloq=cls.filter(r=>r._holder).length;
+  const setT=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t;};
+  setT('imp-chip-total','📊 '+cls.length+' filas');
+  setT('imp-chip-nuevos',(crear?'🆕 ':'❔ ')+nNuevo+(crear?' nuevas (se crearán)':' con REF no encontrada (se omiten)'));
+  setT('imp-chip-actualizar','✏️ '+(nAct-nBloq)+' a actualizar');
+  setT('imp-chip-sinref','⚠️ '+nSin+' sin REF');
+  const cb=document.getElementById('imp-chip-bloq');if(cb){cb.textContent='🔒 '+nBloq+' bloqueadas (se omiten)';cb.style.display=nBloq?'':'none';}
+  const groups=impFieldGroups();
+  const optsHtml='<option value="">— ignorar —</option>'+groups.map(g=>'<optgroup label="'+cstEsc(g.name)+'">'+g.fields.map(f=>'<option value="'+f.id+'">'+cstEsc(f.label||f.id)+'</option>').join('')+'</optgroup>').join('');
+  head.innerHTML='<tr><th style="background:#0f1f3d;color:#fff;padding:6px 8px;text-align:left;white-space:nowrap">ESTADO</th>'+raw.header.map((h,ci)=>{
+    const sel=optsHtml.replace('value="'+raw.map[ci]+'"','value="'+raw.map[ci]+'" selected');
+    return '<th style="background:'+(raw.map[ci]==='ref_roman'?'#16693a':'#0f1f3d')+';color:#fff;padding:6px 8px;text-align:left;min-width:150px;vertical-align:top"><div style="font-size:10px;opacity:.75;margin-bottom:3px">'+cstEsc(h||('Columna '+(ci+1)))+'</div><select onchange="impSetMap('+ci+',this.value)" style="width:100%;font-size:11px;padding:3px;border-radius:4px;border:1px solid #cdd5e5;background:#fff;color:#1a1a2e">'+(refCol<0&&ci===0?sel:sel)+'</select></th>';}).join('')+'</tr>';
+  const warn=refCol<0?'<tr><td colspan="'+(raw.header.length+1)+'" style="padding:12px 14px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:12px">⚠️ Elige arriba cuál columna es la REF ROMAN (es la que se usa para buscar cada registro).</td></tr>':'';
+  const rows=cls.filter(r=>impPreviewFilter==='todos'||r._tipo===impPreviewFilter);
+  const bg={sinref:'#fef2f2',nuevo:crear?'#edf7ee':'#f4f4f4',actualizar:'#fffaf0'};
+  body.innerHTML=warn+rows.slice(0,500).map(r=>{
+    const rec=r._tipo==='actualizar'?records[r._idx]:null;
+    const estado=r._tipo==='sinref'?'⚠️ Sin REF':r._tipo==='nuevo'?(crear?'🆕 Nueva':'❔ No encontrada'):(r._holder?'🔒 Bloqueada: '+cstEsc(r._holder):'✏️ Actualizar');
+    const tds=raw.map.map((id,ci)=>{
+      const val=String(r._raw[ci]||'');
+      if(!id)return'<td style="padding:5px 8px;color:#bbb;border-bottom:1px solid #edf0f7">'+cstEsc(val)+'</td>';
+      if(id==='ref_roman')return'<td style="padding:5px 8px;font-weight:700;border-bottom:1px solid #edf0f7">'+cstEsc(val)+'</td>';
+      const nv=r.fields[id];
+      if(nv===undefined)return'<td style="padding:5px 8px;color:#bbb;border-bottom:1px solid #edf0f7">—</td>';
+      if(rec){const old=String(rec[id]==null?'':rec[id]);
+        if(old===String(nv))return'<td style="padding:5px 8px;color:#888;border-bottom:1px solid #edf0f7">'+cstEsc(nv)+' <small>(igual)</small></td>';
+        return'<td style="padding:5px 8px;border-bottom:1px solid #edf0f7"><s style="color:#b91c1c;font-size:10px">'+(cstEsc(old)||'vacío')+'</s> → <b style="color:#16693a">'+cstEsc(nv)+'</b></td>';}
+      return'<td style="padding:5px 8px;font-weight:600;border-bottom:1px solid #edf0f7">'+cstEsc(nv)+'</td>';
+    }).join('');
+    return'<tr style="background:'+(r._holder?'#eeeeee':bg[r._tipo])+'"><td style="padding:5px 8px;white-space:nowrap;font-weight:700;border-bottom:1px solid #edf0f7">'+estado+'</td>'+tds+'</tr>';
+  }).join('')+(rows.length>500?'<tr><td colspan="'+(raw.header.length+1)+'" style="padding:8px;text-align:center;color:#888">Mostrando 500 de '+rows.length+' filas (se importan todas).</td></tr>':'');
+  if(confirmBtn){const puede=refCol>=0&&(nAct-nBloq>0||(crear&&nNuevo>0));confirmBtn.disabled=!puede;confirmBtn.style.opacity=puede?'1':'.5';}
+}
+function igConfirmarImport(){
+  const cls=window._impClassified;if(!cls)return;
+  const crear=!!(document.getElementById('imp-chk-crear')||{}).checked;
+  const bloqueada=r=>r._tipo==='actualizar'&&impHolder(records[r._idx]&&records[r._idx].ref_roman);
+  const aplicar=cls.filter(r=>(r._tipo==='actualizar'&&!bloqueada(r))||(r._tipo==='nuevo'&&crear));
+  const nBloq=cls.filter(r=>r._tipo==='actualizar'&&bloqueada(r)).length,nSin=cls.filter(r=>r._tipo==='sinref').length,nNoEnc=crear?0:cls.filter(r=>r._tipo==='nuevo').length;
+  if(!aplicar.length){toast('No hay registros para importar','danger');return;}
+  const cols=[...new Set(aplicar.flatMap(r=>Object.keys(r.fields)))].map(id=>igFieldMeta(id).label).join(', ')||'(ninguna)';
+  if(!confirm('¿Confirmar importación?\n\n• '+aplicar.filter(r=>r._tipo==='actualizar').length+' registros a ACTUALIZAR\n• '+aplicar.filter(r=>r._tipo==='nuevo').length+' registros NUEVOS\n• '+nBloq+' bloqueados por otro usuario (se omiten)\n• '+nNoEnc+' con REF no encontrada (se omiten)\n• '+nSin+' sin REF (se omiten)\n\nColumnas que se cambian: '+cols+'\nSolo se modifican esas columnas; el resto de cada registro no se toca.'))return;
+  let nuevos=0,actualizados=0;const ahora=new Date().toISOString();
+  aplicar.forEach(r=>{
+    const ref=r._tipo==='actualizar'?records[r._idx].ref_roman:r._ref;
+    const k=impRefKey(ref);const i=records.findIndex(x=>impRefKey(x.ref_roman)===k);
+    if(i>=0){if(impHolder(records[i].ref_roman))return;const m={...records[i],...r.fields,_saved_at:ahora};recalcRecord(m);records[i]=m;actualizados++;}
+    else{const m={ref_roman:ref,...r.fields,_saved_at:ahora,_created_at:ahora};recalcRecord(m);records.push(m);nuevos++;}
+  });
+  saveDB();renderAlertas();
+  toast('✅ Importación completa: '+actualizados+' actualizados · '+nuevos+' nuevos'+(nBloq?' · '+nBloq+' bloqueados omitidos':''),'info');
+  _impRaw=null;impParsedRows=[];window._impClassified=null;
+  const fi=document.getElementById('imp-file-input');if(fi)fi.value='';
+  impSetUploadError('');const nm=document.getElementById('imp-file-name');if(nm)nm.style.display='none';
+  igGoStep(1);switchTab('tabla');
+}
 function showImportMode(){}
 function resetImport(){}
 function doImport(){}
@@ -3034,7 +3277,7 @@ function exportarCSV(){if(records.length===0){toast("No hay registros","danger")
 const header=allIds.join(",");const rows=records.map(r=>allIds.map(id=>`"${(r[id]||"").replace(/"/g,'""')}"`).join(","));const csv=[header,...rows].join("\n");const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="importaciones_roman_"+(activeYear||"todos")+".csv";a.click();toast("CSV descargado ✓");}
 function exportarExcel(){if(records.length===0){toast("No hay registros","danger");return;}
 const header=allIds.map(id=>`<th>${id}</th>`).join('');const rows=records.map(r=>'<tr>'+allIds.map(id=>`<td>${r[id]||''}</td>`).join('')+'</tr>').join('');const html=`<html><head><meta charset="UTF-8"></head><body><table>${header}${rows}</table></body></html>`;const blob=new Blob([html],{type:'application/vnd.ms-excel;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='importaciones_roman_'+(activeYear||'todos')+'.xls';a.click();toast("Excel descargado ✓");}
-function switchTab(name){document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('tab-'+name).classList.add('active');const btns=document.querySelectorAll('.nav-btn');btns.forEach(b=>{if(b.getAttribute('onclick').includes("'"+name+"'"))b.classList.add('active');});if(name==='tabla')renderTabla();if(name==='dashboard')resumenSetSub(resumenActiveSub||'puertos');if(name==='alertas')renderAlertas();if(name==='importar'){igUpdateStats();igGoStep(impCurrentStep||1);igInitImportWizard();}
+function switchTab(name){document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('tab-'+name).classList.add('active');const btns=document.querySelectorAll('.nav-btn');btns.forEach(b=>{if(b.getAttribute('onclick').includes("'"+name+"'"))b.classList.add('active');});if(name==='tabla')renderTabla();if(name==='dashboard')resumenSetSub(resumenActiveSub||'puertos');if(name==='alertas')renderAlertas();if(name==='comprobantes'){compInit();compRender();}if(name==='importar'){igUpdateStats();igGoStep(impCurrentStep||1);igInitImportWizard();}
 if(name==='anios')renderAnios();if(name==='productos')prodRender();if(name==='gsheets'){gsRenderYearsConfig();prodGsRenderConfig();}
 if(name==='buscar'){poblarFiltrosRapidos();const q=document.getElementById('search-input').value;if(q)buscar();}}
 function toast(msg,type){const t=document.getElementById("toast");t.textContent=msg;t.className="toast"+(type?" "+type:"");t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2800);}
@@ -3410,7 +3653,113 @@ popup.innerHTML=`
       <button id="qe-cancel-btn" style="height:30px;padding:0 12px;background:#f0f4fb;color:#555;border:1px solid #ccd3e0;border-radius:5px;font-size:12px;cursor:pointer">✕</button>
     </div>`;const rect=btn.getBoundingClientRect();document.body.appendChild(popup);const ph=popup.offsetHeight;const pw2=popup.offsetWidth;let top=rect.bottom+4;let left=rect.left;if(top+ph>window.innerHeight-10)top=rect.top-ph-4;if(left+pw2>window.innerWidth-10)left=window.innerWidth-pw2-10;popup.style.top=top+'px';popup.style.left=left+'px';const input=document.getElementById('qe-input');setTimeout(()=>{input.focus();input.select&&input.select();},50);const doSave=()=>{const rawVal=input.value.trim();const dateIds=new Set(SECTIONS.flatMap(s=>s.fields).filter(f=>f.type==='date').map(f=>f.id));const finalVal=dateIds.has(fieldId)?parseInputDate(rawVal):rawVal;records[idx]={...records[idx],[fieldId]:finalVal,_saved_at:new Date().toISOString()};recalcRecord(records[idx]);saveDB();lockRelease(r.ref_roman);popup.remove();mostrarDetalle(idx);toast(`✅ ${label} actualizado`,'info');};const doCancel=()=>{lockRelease(r.ref_roman);popup.remove();};document.getElementById('qe-save-btn').onclick=doSave;document.getElementById('qe-cancel-btn').onclick=doCancel;input.addEventListener('keydown',e=>{if(e.key==='Enter'&&fieldType!=='textarea'){e.preventDefault();doSave();}
 if(e.key==='Escape')doCancel();});setTimeout(()=>{const outsideClick=(e)=>{if(!popup.contains(e.target)&&e.target!==btn){doCancel();document.removeEventListener('mousedown',outsideClick);}};document.addEventListener('mousedown',outsideClick);},100);}
-function prodInit(){prodRender();prodGsRenderConfig();}
+/* ===== Comprobantes: se leen solos del Costeo de cada IMPO; aquí solo se guarda el estado (cancelado o no) ===== */
+const COMP_KEY='roman_comprobantes_v1';
+let _compEstado=(()=>{try{return JSON.parse(localStorage.getItem(COMP_KEY))||{};}catch(e){return{};}})();
+let _compListener=false;
+function compKey(ref,doc){return(String(ref||'').trim()+'__'+String(doc||'').trim().toUpperCase()).replace(/[.#$\[\]\/\s]/g,'_');}
+function compInit(){
+  if(_compListener||typeof fbDB==='undefined'||!fbDB)return;
+  _compListener=true;
+  try{fbDB.ref('comprobantes_estado').on('value',snap=>{_compEstado=snap.val()||{};try{localStorage.setItem(COMP_KEY,JSON.stringify(_compEstado));}catch(e){}compRender();},e=>console.warn('FB comprobantes:',e));}
+  catch(e){_compListener=false;console.warn('Comprobantes:',e);}
+}
+function compCollect(){
+  const map=new Map();
+  const years=new Set([...Object.keys(_fbCache||{}),String(activeYear||'')]);
+  years.forEach(yr=>{
+    const recs=String(yr)===String(activeYear)?records:loadRecordsForYear(yr);
+    (recs||[]).forEach(rec=>{
+      if(!rec||!rec.costeo)return;
+      let gas=[];try{gas=costeoCalc(costeoParse(rec.costeo)).gas;}catch(e){return;}
+      gas.forEach(g=>{
+        const doc=String(g.doc||'').trim();if(!doc)return;
+        const key=compKey(rec.ref_roman,doc);
+        let c=map.get(key);
+        if(!c){c={key,doc,ref:rec.ref_roman||'',prov:rec.proveedor||'',year:yr,rec,conceptos:[],fecha:'',soles:0,usd:0,sinTC:false};map.set(key,c);}
+        if(g.c&&!c.conceptos.includes(g.c))c.conceptos.push(g.c);
+        if(!c.fecha&&g.f)c.fecha=g.f;
+        if(g.soles===null){if(g.monto>0)c.sinTC=true;}else c.soles+=g.soles;
+        if(g.m==='USD')c.usd+=g.total;
+      });
+    });
+  });
+  return[...map.values()];
+}
+function compRender(){
+  const list=document.getElementById('cmp-list');if(!list)return;
+  const q=(document.getElementById('cmp-search')?.value||'').toLowerCase().trim();
+  const est=document.getElementById('cmp-estado')?.value||'';
+  const all=compCollect().map(c=>({...c,ok:!!(_compEstado[c.key]&&_compEstado[c.key].estado==='CANCELADO'),fcan:(_compEstado[c.key]||{}).fecha||''}));
+  const sum=a=>a.reduce((t,c)=>t+c.soles,0);
+  const pen=all.filter(c=>!c.ok),can=all.filter(c=>c.ok);
+  document.getElementById('cmp-cards').innerHTML=
+    `<div class="cmp-card pen"><div class="l">⏳ Pendientes</div><div class="n">${pen.length}</div><div class="s">S/ ${cstFmt(sum(pen))}</div></div>`+
+    `<div class="cmp-card can"><div class="l">✅ Cancelados</div><div class="n">${can.length}</div><div class="s">S/ ${cstFmt(sum(can))}</div></div>`+
+    `<div class="cmp-card tot"><div class="l">🧾 Total comprobantes</div><div class="n">${all.length}</div><div class="s">S/ ${cstFmt(sum(all))}</div></div>`;
+  let rows=all.filter(c=>(!est||(est==='C'?c.ok:!c.ok))&&(!q||[c.doc,c.ref,c.prov,c.conceptos.join(' ')].join(' ').toLowerCase().includes(q)));
+  rows.sort((a,b)=>(a.ok-b.ok)||String(a.ref).localeCompare(String(b.ref))||String(a.doc).localeCompare(String(b.doc)));
+  document.getElementById('cmp-count').textContent=rows.length+' comprobante'+(rows.length!==1?'s':'');
+  if(!rows.length){list.innerHTML='<div style="text-align:center;padding:36px;color:var(--text-dim,#8a99b5);font-size:13px">'+(all.length?'No hay comprobantes con ese filtro.':'Aún no hay comprobantes. Aparecen aquí solos cuando registras el N° de comprobante en el Costeo de una IMPO y la guardas.')+'</div>';return;}
+  list.innerHTML='<table class="cmp-table"><thead><tr><th>ESTADO</th><th>N° COMPROBANTE</th><th>IMPO</th><th>PROVEEDOR</th><th>CONCEPTO</th><th>MONTO EN S/</th><th>FECHA</th><th>FECHA CANCELACIÓN</th></tr></thead><tbody>'+
+    rows.map(c=>`<tr class="${c.ok?'cmp-ok':''}"><td><button class="cmp-btn ${c.ok?'ok':''}" onclick="compToggle('${c.key}')" title="Clic para cambiar el estado">${c.ok?'✅ Cancelado':'⏳ Pendiente'}</button></td>`+
+      `<td><b>${cstEsc(c.doc)}</b></td><td><span class="cmp-impo" onclick="compVerImpo('${cstEsc(c.ref).replace(/'/g,"\\'")}')">${cstEsc(c.ref)||'—'}</span></td>`+
+      `<td>${cstEsc(c.prov)||'—'}</td><td>${cstEsc(c.conceptos.join(' · '))||'—'}</td>`+
+      `<td style="text-align:right;white-space:nowrap">S/ ${cstFmt(c.soles)}${c.sinTC?' <span title="Falta tipo de cambio en alguna línea" style="color:#e65100">⚠️</span>':''}${c.usd?`<div style="font-size:10.5px;color:var(--text-dim,#8a99b5)">US$ ${cstFmt(c.usd)}</div>`:''}</td>`+
+      `<td>${formatDate(c.fecha)||'—'}</td><td>${c.fcan||'—'}</td></tr>`).join('')+'</tbody></table>';
+}
+function compToggle(key){
+  const ya=_compEstado[key]&&_compEstado[key].estado==='CANCELADO';
+  let val=null;
+  if(ya){delete _compEstado[key];}
+  else{val={estado:'CANCELADO',fecha:new Date().toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric'})};_compEstado[key]=val;}
+  try{localStorage.setItem(COMP_KEY,JSON.stringify(_compEstado));}catch(e){}
+  try{fbDB.ref('comprobantes_estado/'+key).set(val);}catch(e){console.warn('FB comprobantes:',e);}
+  compRender();
+}
+function compVerImpo(ref){
+  const i=records.findIndex(r=>r.ref_roman===ref);
+  if(i<0){toast('Esa IMPO es de otro año: cambia el año activo para abrirla','info');return;}
+  switchTab('tabla');mostrarDetalle(i);
+}
+/* ===== Refresh general ===== */
+function aplicarRegistros(yr,incoming){
+  const editRef=(editIdx!==null&&records[editIdx])?records[editIdx].ref_roman:null;
+  _fbCache[yr]=incoming;records=incoming;
+  if(editRef!==null){const ni=incoming.findIndex(r=>r.ref_roman===editRef);editIdx=ni>=0?ni:null;}
+}
+let _refrescando=false;
+async function refrescarApp(ev){
+  if(ev&&(ev.shiftKey||ev.ctrlKey||ev.metaKey)){
+    if(confirm('¿Recargar la página completa?\nSe perderá lo que no hayas guardado en el formulario.'))location.reload();
+    return;
+  }
+  if(_refrescando)return;
+  _refrescando=true;
+  const btn=document.getElementById('refresh-btn');if(btn)btn.classList.add('spin');
+  try{
+    if(typeof fbDB==='undefined'||!fbDB)throw new Error('Firebase no inicializado');
+    await getAvailableYearsAsync();
+    const yr=activeYear;
+    const recs=await loadRecordsForYearAsync(yr);
+    if(yr===activeYear)aplicarRegistros(yr,recs);
+    try{const d=(await fbProdsRef().once('value')).val();_fbProdsCache=d?(Array.isArray(d)?d:Object.values(d)):[];}catch(e){console.warn('Refresh productos:',e);}
+    try{_fbListasCache=(await fbListasRef().once('value')).val()||{};}catch(e){console.warn('Refresh listas:',e);}
+    try{_compEstado=(await fbDB.ref('comprobantes_estado').once('value')).val()||{};localStorage.setItem(COMP_KEY,JSON.stringify(_compEstado));}catch(e){console.warn('Refresh comprobantes:',e);}
+    try{docApplyRemote((await fbDB.ref('documentos').once('value')).val());docRefreshFormWidget();}catch(e){console.warn('Refresh documentos:',e);}
+    actualizarSelectorAno(activeYear);updateStatus();updateAnioPickers();poblarFiltrosRapidos();refreshAllDatalists();
+    fbUpdateDot('online');
+    const name=((document.querySelector('.tab-content.active')||{}).id||'').replace('tab-','');
+    if(name&&name!=='registro'&&name!=='importar')switchTab(name);
+    toast('🔄 Datos actualizados','info');
+  }catch(e){
+    console.error('Refresh error:',e);fbUpdateDot('offline');
+    if(confirm('No se pudo actualizar los datos ('+(e&&e.message||'error')+').\n¿Recargar la página completa?'))location.reload();
+  }finally{
+    _refrescando=false;if(btn)btn.classList.remove('spin');
+  }
+}
+function prodInit(){prodRender();prodGsRenderConfig();docInit();}
 let _mercChips=[];let _mercSuggestIdx=-1;function mercChipsFromTextarea(){const ta=document.getElementById('f_mercaderia');if(!ta)return;_mercChips=ta.value.split('\n').map(s=>s.trim()).filter(Boolean).map(t=>({text:t,fromCat:false}));mercRenderChips();}
 function mercTextareaFromChips(){const ta=document.getElementById('f_mercaderia');if(!ta)return;ta.value=_mercChips.map(c=>c.text).join('\n');recalc();refreshFieldStyle(ta);}
 function mercRenderChips(){const wrap=document.getElementById('merc-chips');if(!wrap)return;if(!_mercChips.length){wrap.innerHTML='';return;}
