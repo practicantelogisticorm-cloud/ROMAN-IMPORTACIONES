@@ -1074,7 +1074,8 @@ function doPost(e) {
 <div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
   <div class="modal-box">
     <div class="modal-header">
-      <h2 id="modal-title">Detalle de Importación</h2>
+      <h2 id="modal-title" style="white-space:nowrap">Detalle de Importación</h2>
+      <div id="modal-envio" style="flex:1;display:flex;align-items:center;gap:12px;margin:0 16px;min-width:0"></div>
       <button class="modal-close" onclick="document.getElementById('modal-overlay').classList.remove('show')">✕</button>
     </div>
     <div class="modal-body" id="modal-body"></div>
@@ -2194,7 +2195,7 @@ results.sort((a,b)=>{const fa=parseFecha(a.fecha_llegada),fb=parseFecha(b.fecha_
 if(typeof recientesAdd==='function'){results.slice(0,3).forEach(r=>recientesAdd(r.ref_roman,r.mercaderia,r.proveedor,'busq'));}
 container.innerHTML=results.map(r=>`
     <div class="result-card" onclick="mostrarDetalle(${r._idx})">
-      <div class="result-title">${r.ref_roman||'Sin REF'} &nbsp;•&nbsp; ${r.mercaderia||'—'}${r.cntr_anio?`&nbsp;<span style="background:#e8f0fe;color:#1a4fad;font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px">#${r.cntr_anio}</span>`:''}</div>
+      <div class="result-title">${r.ref_roman||'Sin REF'} &nbsp;${envioEstadoHTML(r)}&nbsp;•&nbsp; ${r.mercaderia||'—'}${r.cntr_anio?`&nbsp;<span style="background:#e8f0fe;color:#1a4fad;font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px">#${r.cntr_anio}</span>`:''}</div>
       <div class="result-meta">
         <span>📦 ${r.proveedor||'—'}</span>
         <span>🗓 ${formatDate(r.fecha_pedido)||'—'}</span>
@@ -2213,7 +2214,7 @@ container.innerHTML=results.map(r=>`
     </div>
   `).join('');}
 function limpiarBusqueda(){document.getElementById('search-input').value='';document.getElementById('search-field').value='todos';document.getElementById('search-anio').value='';['flt-canal','flt-proveedor','flt-naviera','flt-transportista','flt-mercaderia','flt-tipo_ctnr','flt-agente'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const cbSS=document.getElementById('flt-sin-seguro');if(cbSS)cbSS.checked=false;['flt-sin-dam','flt-sin-bl','flt-sin-ctnr','flt-sin-factura','flt-con-cert-origen','flt-sin-pi','flt-sin-booking','flt-sin-eta','flt-sin-mercaderia','flt-sin-transportista','flt-sin-anticipo','flt-sin-cancelacion','flt-sin-precinto','flt-sin-aci','flt-con-retraso','flt-sin-garantia','flt-rtl-pronto'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});buscar();}
-function mostrarDetalle(idx){const r=records[idx];document.getElementById('modal-title').textContent='Detalle: '+r.ref_roman;const notaImgUrl=notaImgGet(r.ref_roman);const body=document.getElementById('modal-body');body.innerHTML=SECTIONS.map(sec=>`
+function mostrarDetalle(idx){const r=records[idx];document.getElementById('modal-title').textContent='Detalle: '+r.ref_roman;document.getElementById('modal-envio').innerHTML=envioEstadoHTML(r,true);const notaImgUrl=notaImgGet(r.ref_roman);const body=document.getElementById('modal-body');body.innerHTML=SECTIONS.map(sec=>`
     <div class="detail-section">
       <h4 style="background:${sec.color}">${sec.name}</h4>
       <div class="detail-grid">
@@ -2243,6 +2244,21 @@ function mostrarDetalle(idx){const r=records[idx];document.getElementById('modal
     </div>
   `;document.getElementById('modal-overlay').classList.add('show');}
 function closeModal(e){if(e.target.id==='modal-overlay')document.getElementById('modal-overlay').classList.remove('show');}
+/* ===== Barra de progreso y estado del embarque ===== */
+function envioEstadoHTML(r,grande){
+  const f=d=>{if(!d||d==='-')return null;let m=String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(m)return new Date(+m[3],m[2]-1,+m[1]);m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],m[2]-1,+m[3]):null;};
+  const hoy=new Date();hoy.setHours(0,0,0,0);
+  const etd=f(r.etd_real),real=f(r.fecha_llegada),eta=real||f(r.eta);
+  let pct=0,txt='🚢 En ruta',color='#15803d';
+  if((real&&real<=hoy)||f(r.fecha_termino_descarga)||f(r.llegada_pucallpa)){pct=100;txt='✅ Arribó';color='#15803d';}
+  else{
+    if(etd&&eta&&eta>etd){pct=Math.min(95,Math.max(5,Math.round((hoy-etd)/(eta-etd)*100)));}else pct=50;
+    if(eta&&eta<hoy){txt='⚠️ En ruta (ETA vencida)';color='#b45309';pct=95;}
+  }
+  const lleno=calcCompletion(r).pct;
+  if(grande)return `<div style="flex:1;position:relative;height:22px;background:#334155;border-radius:0;overflow:hidden" title="Porcentaje de campos importantes llenados"><div style="width:${lleno}%;height:100%;background:#22c55e"></div><span style="position:absolute;inset:0;text-align:center;font-size:12px;font-weight:700;line-height:22px;color:#fff;text-shadow:0 0 3px #000">${lleno}% llenado</span></div><span style="font-size:13px;font-weight:700;white-space:nowrap;color:#fff;background:${color};padding:4px 12px;border-radius:14px">${txt}</span>`;
+  return `<span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;white-space:nowrap"><span style="display:inline-block;width:80px;height:9px;background:#cbd5e1;border-radius:0;overflow:hidden"><span style="display:block;width:${lleno}%;height:100%;background:#22c55e"></span></span><span style="font-size:11px;font-weight:700">${lleno}%</span><span style="font-size:11px;font-weight:700;color:${color};background:#f1f5f9;padding:1px 7px;border-radius:10px">${txt}</span></span>`;
+}
 function renderTabla(){const wrap=document.getElementById('tabla-wrap');if(records.length===0){wrap.innerHTML='<div class="empty-state"><div class="es-icon">📋</div><p>Aún no hay registros</p></div>';return;}
 const cols=[{id:'ref_roman',label:'REF ROMAN'},{id:'naviera',label:'NAVIERA'},{id:'n_ctnr',label:'N° CONTENEDOR'},{id:'mercaderia',label:'MERCADERÍA'},{id:'proveedor',label:'PROVEEDOR'},{id:'fecha_llegada',label:'LLEGADA'},{id:'canal',label:'CANAL'},{id:'dam',label:'DAM'},{id:'valor_cif',label:'CIF USD'},{id:'total_enviado',label:'TOTAL ENVIADO'},{id:'transportista',label:'TRANSPORTISTA'},{id:'estatus_pago',label:'ESTATUS'},];
 const order=records.map((r,i)=>i).sort((a,b)=>(parseFloat(records[b].cntr_anio)||999999)-(parseFloat(records[a].cntr_anio)||999999));
@@ -2254,7 +2270,7 @@ wrap.innerHTML=`<table class="data-table">
       const {altaFaltantes} = calcCompletion(r);
       const inc = altaFaltantes.length > 0;
       return `<tr class="${inc?'row-incompleto':''}" style="cursor:pointer" title="Clic para ver el detalle" onclick="if(window.getSelection().toString()||event.target.closest('.td-actions'))return;mostrarDetalle(${i})"><td style="text-align:center;font-weight:700;color:#4a9eff">${r.cntr_anio||'—'}</td>${cols.map(c=>{const empty=!r[c.id]||r[c.id].trim()==='';let val=r[c.id]||'—';let tdStyle='';if(c.id==='mercaderia'&&r[c.id]){const full=r[c.id].replace(/\n/g,' · ');const short=full.length>45?full.substring(0,43)+'…':full;val=`<span title="${full.replace(/"/g,'&quot;')}" style="cursor:inherit">${short}</span>`;tdStyle=' style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"';}
-if(c.id==='canal'&&r[c.id])val=`<span style="font-weight:700;color:${r[c.id]==='ROJO'?'#ff6b6b':r[c.id]==='VERDE'?'#4ade80':'#fbbf24'}">${r[c.id]}</span>`;if(c.id==='estatus_pago'&&r[c.id])val=`<span style="font-weight:700;color:${r[c.id].indexOf('CANCELADO')>-1?'#4ade80':'#fbbf24'}">${r[c.id]}</span>`;if((c.id==='valor_cif'||c.id==='total_enviado')&&r[c.id])val='$ '+parseFloat(r[c.id]).toLocaleString('es-PE',{minimumFractionDigits:2});if(c.id==='percepcion'&&r[c.id])val='S/ '+parseFloat(r[c.id]).toLocaleString('es-PE',{minimumFractionDigits:2});if(c.id==='peso_total'&&r[c.id])val=parseFloat(r[c.id]).toLocaleString('es-PE',{minimumFractionDigits:2})+' kg';if((c.id==='fecha_pedido'||c.id==='fecha_llegada')&&r[c.id])val=formatDate(r[c.id]);if(c.id==='fecha_llegada'&&r[c.id]&&r.hora_eta_real)val+=' <span style="opacity:.65">'+r.hora_eta_real+'</span>';return`<td class="${empty&&inc?'cel-vacia':''}"${tdStyle}>${val}</td>`;}).join('')}<td><div class="td-actions"><button onclick="mostrarDetalle(${i})">👁 Ver</button><button onclick="exportarFichaImpo(${i})"style="color:#4ade80">📄 PDF</button>${(()=>{const h=lockGetHolder(r.ref_roman);return h?`<button disabled title="🔒 ${h.nombre} está editando" style="opacity:.5;cursor:not-allowed">🔒 ${h.nombre}</button>`:`<button onclick="editRecord(${i})">✏️</button>`;})()}<button onclick="deleteRecord(${i})"style="color:#ff6b6b">🗑</button></div></td></tr>`;
+if(c.id==='canal'&&r[c.id])val=`<span style="font-weight:700;color:${r[c.id]==='ROJO'?'#ff6b6b':r[c.id]==='VERDE'?'#4ade80':'#fbbf24'}">${r[c.id]}</span>`;if(c.id==='estatus_pago'&&r[c.id])val=`<span style="font-weight:700;color:${r[c.id].indexOf('CANCELADO')>-1?'#4ade80':'#fbbf24'}">${r[c.id]}</span>`;if((c.id==='valor_cif'||c.id==='total_enviado')&&r[c.id])val='$ '+parseFloat(r[c.id]).toLocaleString('es-PE',{minimumFractionDigits:2});if(c.id==='percepcion'&&r[c.id])val='S/ '+parseFloat(r[c.id]).toLocaleString('es-PE',{minimumFractionDigits:2});if(c.id==='peso_total'&&r[c.id])val=parseFloat(r[c.id]).toLocaleString('es-PE',{minimumFractionDigits:2})+' kg';if((c.id==='fecha_pedido'||c.id==='fecha_llegada')&&r[c.id])val=formatDate(r[c.id]);if(c.id==='fecha_llegada'&&r[c.id]&&r.hora_eta_real)val+=' <span style="opacity:.65">'+r.hora_eta_real+'</span>';if(c.id==='ref_roman')val+='<br>'+envioEstadoHTML(r);return`<td class="${empty&&inc?'cel-vacia':''}"${tdStyle}>${val}</td>`;}).join('')}<td><div class="td-actions"><button onclick="mostrarDetalle(${i})">👁 Ver</button><button onclick="exportarFichaImpo(${i})"style="color:#4ade80">📄 PDF</button>${(()=>{const h=lockGetHolder(r.ref_roman);return h?`<button disabled title="🔒 ${h.nombre} está editando" style="opacity:.5;cursor:not-allowed">🔒 ${h.nombre}</button>`:`<button onclick="editRecord(${i})">✏️</button>`;})()}<button onclick="deleteRecord(${i})"style="color:#ff6b6b">🗑</button></div></td></tr>`;
     }).join('')}
     </tbody>
   </table>`;const tc=document.getElementById('tabla-count');if(tc)tc.textContent=records.length+' registro'+(records.length!==1?'s':'');}
