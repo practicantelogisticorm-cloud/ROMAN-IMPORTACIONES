@@ -1497,12 +1497,18 @@ function docGenerateImage(ref){
   const hbl = rec.bl_house || '—';
   const mbl = rec.bl_master || '—';
   const ctnr = rec.n_ctnr || '—';
+  const lleno = v => v && v !== '-' ? String(v) : '';
+  const diaMes = v => { let m=lleno(v).match(/^(\d{2})\/(\d{2})/); if(m) return m[1]+'/'+m[2]; m=lleno(v).match(/^\d{4}-(\d{2})-(\d{2})/); return m ? m[2]+'/'+m[1] : '—'; };
+  const etd = diaMes(lleno(rec.etd_real) || rec.etd_pactado);
+  const eta = lleno(rec.fecha_llegada) ? diaMes(rec.fecha_llegada) : diaMes(rec.eta) + (lleno(rec.eta) ? ' APPROX' : '');
+  const aci = lleno(rec.aci) || lleno(rec.empresa_aci) || '—';
+  const factura = lleno(rec.n_factura), pi = lleno(rec.pi);
 
   // Dibujo directo en <canvas> (sin html2canvas) — mucho más liviano y rápido
   const S = 2; // factor de nitidez, equivalente a @2x
   const W = 420*S, PAD = 22*S, FS = 12.5*S, FS_TITLE = 16.5*S, LH = 21*S;
-  let rows = 3; // título ya no cuenta; HBL/MBL, contenedor
-  if(rec.n_factura) rows++;
+  let rows = 5; // ETD/ETA, ACI, HBL/MBL, contenedor y espacio
+  if(factura || pi) rows++;
   rows++; // separador
   rows++; // "DOCUMENTOS PENDIENTES" título o "todo completo"
   rows += pendientesArr.length;
@@ -1525,6 +1531,9 @@ function docGenerateImage(ref){
   ctx.fillText('📌 '+ref, PAD, y);
   y += 32*S;
 
+  _docImgKV(ctx,'📅 ETD:',etd+'  |  ETA: '+eta,PAD,y,FS); y += LH;
+  _docImgKV(ctx,'🏢 ACI:',aci,PAD,y,FS); y += LH;
+
   _docImgKV(ctx,'HBL:',hbl+'   ',PAD,y,FS);
   ctx.font = `700 ${FS}px 'Segoe UI',Arial,sans-serif`;
   const hblW = ctx.measureText('HBL: '+hbl+'   ').width;
@@ -1534,7 +1543,8 @@ function docGenerateImage(ref){
   _docImgKV(ctx,'N° CONTENEDOR:',ctnr,PAD,y,FS);
   y += LH;
 
-  if(rec.n_factura){ _docImgKV(ctx,'N° INVOICE:',rec.n_factura,PAD,y,FS); y += LH; }
+  if(factura){ _docImgKV(ctx,'N° INVOICE:',factura,PAD,y,FS); y += LH; }
+  else if(pi){ _docImgKV(ctx,'N° PI:',pi,PAD,y,FS); y += LH; }
 
   y += 6*S;
   ctx.strokeStyle = '#e4e9f4'; ctx.lineWidth = S;
